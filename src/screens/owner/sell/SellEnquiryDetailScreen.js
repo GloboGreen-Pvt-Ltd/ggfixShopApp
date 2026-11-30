@@ -5,7 +5,7 @@ import { CircleCheck, CircleX, Handshake, MessageCircle, Phone, Send, X } from '
 import { confirm, notify } from '../../../components/confirm';
 import { showToast } from '../../../components/Toast';
 import {
-  acceptEnquiry, confirmEnquiry, getEnquiry, normalizeProduct, rejectEnquiry, resetSellServerMode, sendEnquiryOffer,
+  acceptEnquiry, availableOf, confirmEnquiry, getEnquiry, normalizeProduct, rejectEnquiry, resetSellServerMode, sendEnquiryOffer,
 } from '../../../api/sellListings';
 import { rf } from '../../../utils/responsive';
 import {
@@ -436,7 +436,7 @@ export default function SellEnquiryDetailScreen({ navigation, route }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
             <Text style={{ fontSize: rf(14.5), fontWeight: '800', color: C.teal }}>{money(product?.price)}</Text>
             <Text numberOfLines={1} style={{ flex: 1, fontSize: rf(11), color: C.muted, marginLeft: 8 }}>
-              {enq.product?.quantity != null ? `Stock: ${product.quantity}` : ''}
+              {enq.product?.quantity != null ? `Stock: ${availableOf(product)}` : ''}
             </Text>
             {enq.product?.status ? <StatusPill status={product._status} style={{ alignSelf: 'center' }} /> : null}
           </View>

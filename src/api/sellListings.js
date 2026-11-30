@@ -70,6 +70,18 @@ export function normalizeStatus(raw) {
   return s;
 }
 
+/**
+ * Units a buyer can still take. `quantity` is the listed total and
+ * `soldQuantity` counts units sold or held by open orders; the server's
+ * `availableQuantity` is authoritative, older servers fall back to the difference.
+ */
+export function availableOf(p) {
+  if (!p) return 0;
+  const a = p.availableQuantity;
+  if (a != null && a !== '' && Number.isFinite(Number(a))) return Math.max(0, Number(a));
+  return Math.max(0, (Number(p.quantity) || 0) - (Number(p.soldQuantity) || 0));
+}
+
 /** Product row with the sellMeta fallbacks folded in and `_status` normalised. */
 export function normalizeProduct(p) {
   if (!p) return p;
@@ -77,7 +89,7 @@ export function normalizeProduct(p) {
   const meta = assessment.sellMeta || {};
   const pick = (k, d) => (p[k] != null ? p[k] : meta[k] != null ? meta[k] : d);
   const extra = Array.isArray(p.extraImageUrls) ? p.extraImageUrls.filter(Boolean) : [];
-  return {
+  const out = {
     ...p,
     _status: normalizeStatus(p.status),
     _assessment: assessment,
@@ -91,6 +103,8 @@ export function normalizeProduct(p) {
     clientRef: pick('clientRef', null),
     images: [p.imageUrl, ...extra].filter(Boolean),
   };
+  out.availableQuantity = availableOf(out);
+  return out;
 }
 
 /**
@@ -253,13 +267,15 @@ export async function setListingStatus(product, status, { quantitySold } = {}) {
       throw err;
     }
   }
-  if (status === 'SOLD' && quantitySold && quantitySold < p.quantity) {
-    const assessment = { ...p._assessment, sellMeta: { ...(p._assessment.sellMeta || {}), quantity: p.quantity - quantitySold, soldQuantity: p.soldQuantity + quantitySold } };
+  const avail = availableOf(p);
+  if (status === 'SOLD' && quantitySold && quantitySold < avail) {
+    // quantity stays the listed total; soldQuantity counts the units gone.
+    const assessment = { ...p._assessment, sellMeta: { ...(p._assessment.sellMeta || {}), quantity: p.quantity, soldQuantity: p.soldQuantity + quantitySold, availableQuantity: avail - quantitySold } };
     return normalizeProduct(await marketplaceApi.put(`/marketplace/products/${p.id}`, { body: { assessmentJson: JSON.stringify(assessment) } }));
   }
   const body = { status };
   if (status === 'SOLD') {
-    body.assessmentJson = JSON.stringify({ ...p._assessment, sellMeta: { ...(p._assessment.sellMeta || {}), quantity: 0, soldQuantity: p.soldQuantity + p.quantity } });
+    body.assessmentJson = JSON.stringify({ ...p._assessment, sellMeta: { ...(p._assessment.sellMeta || {}), quantity: p.quantity, soldQuantity: p.soldQuantity + avail, availableQuantity: 0 } });
   }
   return normalizeProduct(await marketplaceApi.put(`/marketplace/products/${p.id}`, { body }));
 }

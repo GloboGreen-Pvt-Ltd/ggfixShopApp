@@ -135,7 +135,7 @@ async function step(name, fn) {
     assert.strictEqual(Number(priced.price), 40000);
     const part = await api.setListingStatus(priced, 'SOLD', { quantitySold: 1 });
     assert.strictEqual(part._status, 'ACTIVE');
-    assert.strictEqual(part.quantity, 1);
+    assert.strictEqual(api.availableOf(part), 1);
     listing = part;
   });
 

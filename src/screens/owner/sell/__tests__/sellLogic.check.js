@@ -109,15 +109,28 @@ const UUID = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
     await assert.rejects(api.listEnquiries({}), (e) => e.code === 'SERVER_UPDATE_REQUIRED');
   });
 
-  await test('legacy server: partial sale keeps the listing and lowers quantity', async () => {
+  await test('legacy server: partial sale keeps the listing and listed total, lowers available', async () => {
     calls.length = 0;
     responder = (m, p, opts) => ({ id: 'a', status: 'ACTIVE', assessmentJson: opts.body.assessmentJson });
     const prod = api.normalizeProduct({ id: 'a', status: 'ACTIVE', assessmentJson: JSON.stringify({ sellMeta: { quantity: 5 } }) });
     const out = await api.setListingStatus(prod, 'SOLD', { quantitySold: 2 });
     assert.strictEqual(calls[0].m, 'put');
-    assert.strictEqual(out.quantity, 3);
+    assert.strictEqual(out.quantity, 5);
     assert.strictEqual(out.soldQuantity, 2);
+    assert.strictEqual(out.availableQuantity, 3);
+    assert.strictEqual(api.availableOf(out), 3);
     assert.strictEqual(out._status, 'ACTIVE');
+  });
+
+  await test('availableOf: server field wins, else quantity - soldQuantity, never negative', async () => {
+    assert.strictEqual(api.availableOf({ quantity: 5, soldQuantity: 2, availableQuantity: 1 }), 1);
+    assert.strictEqual(api.availableOf({ quantity: 5, soldQuantity: 2 }), 3);
+    assert.strictEqual(api.availableOf({ quantity: 2, soldQuantity: 5 }), 0);
+    assert.strictEqual(api.availableOf({ availableQuantity: -3 }), 0);
+    assert.strictEqual(api.availableOf({ quantity: '4', soldQuantity: null, availableQuantity: null }), 4);
+    assert.strictEqual(api.availableOf(null), 0);
+    assert.strictEqual(api.normalizeProduct({ id: 'x', quantity: 3, soldQuantity: 3 }).availableQuantity, 0);
+    assert.strictEqual(api.normalizeProduct({ id: 'x', quantity: 3, soldQuantity: 1, availableQuantity: 2 }).availableQuantity, 2);
   });
 
   await test('invalid status change is refused before any request', async () => {

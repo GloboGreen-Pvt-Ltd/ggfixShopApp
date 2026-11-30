@@ -12,7 +12,7 @@ import { confirm, notify } from '../../../components/confirm';
 import { showToast } from '../../../components/Toast';
 import { selectShopId, selectUserId } from '../../../store/authSlice';
 import {
-  canTransition, deleteListing, listMyListings, setListingStatus, updateListingPrice,
+  availableOf, canTransition, deleteListing, listMyListings, setListingStatus, updateListingPrice,
 } from '../../../api/sellListings';
 import { rf } from '../../../utils/responsive';
 import { listShopBuyOrders } from '../../../api/buyOrders';
@@ -178,7 +178,7 @@ const ListingCard = memo(function ListingCard({ p, busy, locked, onOpen, onMenu,
   const status = p._status;
   const canSell = canTransition(status, 'SOLD');
   const canPublish = status === 'DRAFT' && canTransition(status, 'ACTIVE');
-  const stock = Math.max(0, Number(p.quantity ?? 0) - Number(p.soldQuantity ?? 0));
+  const stock = availableOf(p);
   const qtyLine = [`Stock: ${stock}`, p.soldQuantity > 0 ? `Sold ${p.soldQuantity}` : null].filter(Boolean).join(' · ');
   return (
     // The card body, the ⋮ menu and the action buttons are sibling pressables:
@@ -258,7 +258,7 @@ function SheetProduct({ p }) {
       <Thumb uri={listingImage(p)} size={44} radius={10} />
       <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
         <Text numberOfLines={1} style={{ fontSize: rf(13), fontWeight: '800', color: C.text }}>{p.title || 'Untitled listing'}</Text>
-        <Text numberOfLines={1} style={{ fontSize: rf(11.5), color: C.muted, marginTop: 2 }}>{`${money(p.price)} · Qty: ${p.quantity ?? 0}`}</Text>
+        <Text numberOfLines={1} style={{ fontSize: rf(11.5), color: C.muted, marginTop: 2 }}>{`${money(p.price)} · Stock: ${availableOf(p)}`}</Text>
       </View>
       <StatusPill status={p._status} style={{ alignSelf: 'center' }} />
     </View>
@@ -496,7 +496,7 @@ export default function SellMyListingsScreen({ navigation, route }) {
 
   const askSold = useCallback((p) => {
     if (!canTransition(p._status, 'SOLD') || busyRef.current.has(String(p.id))) return;
-    const qty = Number(p.quantity) || 0;
+    const qty = availableOf(p);
     if (qty > 1) {
       setSoldQty(qty);
       setSoldFor(p);
@@ -512,11 +512,11 @@ export default function SellMyListingsScreen({ navigation, route }) {
     const p = soldFor;
     if (!p) return;
     const n = soldQty;
-    const qty = Number(p.quantity) || 0;
+    const qty = availableOf(p);
     setSoldFor(null);
     runStatus(p, 'SOLD', { quantitySold: n }, (u) => {
       if (n >= qty) return { title: 'Marked as sold', message: p.title || '' };
-      const left = u?.quantity != null ? u.quantity : qty - n;
+      const left = u ? availableOf(u) : qty - n;
       return { title: `${n} sold`, message: `${left} left in stock` };
     });
   };
@@ -778,11 +778,11 @@ export default function SellMyListingsScreen({ navigation, route }) {
           <>
             <SheetProduct p={soldShown} />
             <Text style={{ fontSize: rf(12.5), fontWeight: '700', color: C.text, marginTop: 12, marginBottom: 6 }}>How many units did you sell?</Text>
-            <QtyStepper value={soldQty} onChange={setSoldQty} min={1} max={Number(soldShown.quantity) || 1} />
+            <QtyStepper value={soldQty} onChange={setSoldQty} min={1} max={availableOf(soldShown) || 1} />
             <Text style={{ fontSize: rf(11), color: C.muted, marginTop: 6, lineHeight: rf(15) }}>
-              {soldQty >= (Number(soldShown.quantity) || 1)
+              {soldQty >= (availableOf(soldShown) || 1)
                 ? 'All units sold: the listing moves to Sold.'
-                : `${(Number(soldShown.quantity) || 1) - soldQty} unit(s) stay listed for buyers.`}
+                : `${(availableOf(soldShown) || 1) - soldQty} unit(s) stay listed for buyers.`}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
               <PrimaryButton title="Cancel" variant="outline" onPress={() => setSoldFor(null)} style={{ flex: 1 }} />
