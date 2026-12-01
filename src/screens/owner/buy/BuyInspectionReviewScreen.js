@@ -5,7 +5,7 @@ import { rf } from '../../../utils/responsive';
 import { C, PrimaryButton, Section, money } from '../sell/kit';
 import { inspectionReasons } from './BuyFinalPriceScreen';
 import { DeviceRow, PurchasePage, goToStep, purchaseRoute, up, usePurchase, whenLabel } from './purchaseKit';
-import { DeviceConditionSummary, DifferencesCard, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
+import { DeviceConditionSummary, DifferencesCard, deviceInfoRows, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
 
 // Inspection Review (pickup): what the customer listed beside what the
 // employee found at the customer's place after the OTP (GET shop-purchases
@@ -113,7 +113,7 @@ export default function BuyInspectionReviewScreen({ navigation, route }) {
 
           {custShown ? (
             <Section title="Customer Submitted Condition">
-              <DeviceConditionSummary data={custShown} device={o} />
+              <DeviceConditionSummary data={custShown} device={o} deviceInfo={deviceInfoRows(o)} />
             </Section>
           ) : null}
 

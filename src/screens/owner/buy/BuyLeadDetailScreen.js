@@ -14,7 +14,7 @@ import { leadDistance, leadPrice } from './BuyLeadsScreen';
 import { up } from './purchaseKit';
 import { purchaseHero } from './PurchaseWorkflow';
 import { addLeadToCart, inLeadCart, removeLeadFromCart } from './leadCart';
-import { DeviceConditionSummary, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
+import { DeviceConditionSummary, deviceInfoRows, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
 
 // Page 4 — a customer's sell request: device, condition, location; the shop's
 // quote and fulfilment choice (POST /sell-orders/listing-quotations). The
@@ -275,7 +275,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       {/* The customer's own device-condition answers, read-only, in the same cards as the customer app. */}
       {mode === 'detail' && hasConditionData(custCondition) ? (
         <Section title="Customer Submitted Condition">
-          <DeviceConditionSummary data={custCondition} device={purchase || l} />
+          <DeviceConditionSummary data={custCondition} device={purchase || l} deviceInfo={deviceInfoRows({ ...l, ...(purchase || {}) })} />
         </Section>
       ) : null}
 

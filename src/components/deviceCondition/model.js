@@ -171,6 +171,29 @@ export function normalizeCondition(src, issueNames = {}) {
   };
 }
 export const issueNameMap = (issues = []) => Object.fromEntries(issues.flatMap((it) => [[it.id, it.name], ...(it.code ? [[it.code, it.name]] : [])]));
+// "Basic Device Information" rows for DeviceConditionSummary from any app's order / booking / listing object.
+const inr = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : `₹${Number(v).toLocaleString('en-IN')}`);
+export function deviceInfoRows(o) {
+  if (!o) return [];
+  const a = o.address || o.pickupAddress || {};
+  const place = [a.line1 || a.addressLine, a.area, a.city || o.city, a.pincode].filter(Boolean).join(', ') || o.location || null;
+  const fulfil = o.fulfilment || o.fulfilmentType || o.fulfillment;
+  return [
+    { label: 'Device', value: o.productName || o.modelName || o.deviceName || o.deviceDisplayName || null },
+    { label: 'Brand', value: o.brandName || null },
+    { label: 'Category', value: o.categoryName || null },
+    { label: 'RAM / Storage', value: [o.ramLabel, o.storageLabel || o.storage].filter(Boolean).join(' / ') || null },
+    { label: 'Colour', value: o.color || o.colour || null },
+    { label: 'IMEI / Serial', value: o.imei || o.serial || null },
+    { label: 'Age', value: o.deviceAge || o.ageLabel || null },
+    { label: 'Repair history', value: o.repairHistory || null },
+    { label: 'Expected price', value: inr(o.expectedPrice) },
+    { label: 'Quoted price', value: inr(o.quotedPrice ?? o.quotationPrice) },
+    { label: 'Final price', value: inr(o.finalPrice) },
+    { label: 'Fulfilment', value: fulfil ? human(String(fulfil).toLowerCase()) : null },
+    { label: 'Location', value: place },
+  ].filter((r) => r.value);
+}
 export const hasConditionData = (n) => !!n && (n.screening.length || n.conditions.length || n.issues.length || n.accessories.length || n.warranty);
 
 // Customer-submitted vs verified: one row per difference.
