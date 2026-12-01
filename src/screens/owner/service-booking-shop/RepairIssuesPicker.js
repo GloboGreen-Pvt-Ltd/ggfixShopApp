@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { Check, MessageSquarePlus, Sparkles, X, ChevronDown, Search } from 'lucide-react-native';
 import { getRepairServices, getRepairCategories, getRepairServicesGrouped } from '../../../api/masterData';
 import { ResponsiveModal } from '../../../components/responsive';
-import { groupIconFor, iconFor, priceNum, SelectedIssueRow, warrantyMonths, warrantyText } from './DeviceServicesScreen';
+import { groupIconFor, iconFor, FocusBox, priceNum, SelectedIssueRow, warrantyMonths, warrantyText } from './DeviceServicesScreen';
 
 const ACCENT = '#035C6C';
 const MINT = '#E5F3F5';
@@ -458,7 +458,7 @@ export default function RepairIssuesPicker({ categoryId, initialServices, onChan
                 <Text style={{ fontSize: 13, fontWeight: '700', color: INK }}>Service Charge</Text>
                 <Text style={{ fontSize: 11, color: MUTED, marginTop: 1 }} numberOfLines={1}>Optional · added to the estimate</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', width: 112, height: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: LINE }}>
+              <FocusBox style={{ flexDirection: 'row', alignItems: 'center', width: 112, height: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: LINE }}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: MUTED, marginRight: 4 }}>₹</Text>
                 <TextInput
                   value={serviceCharge}
@@ -468,9 +468,9 @@ export default function RepairIssuesPicker({ categoryId, initialServices, onChan
                   placeholderTextColor={PLACEHOLDER}
                   cursorColor={ACCENT}
                   accessibilityLabel="Service charge"
-                  style={{ flex: 1, paddingVertical: 0, fontSize: 14, fontWeight: '800', color: INK }}
+                  style={{ flex: 1, paddingVertical: 0, fontSize: 14, fontWeight: '700', color: INK }}
                 />
-              </View>
+              </FocusBox>
             </View>
           ) : null}
         </View>

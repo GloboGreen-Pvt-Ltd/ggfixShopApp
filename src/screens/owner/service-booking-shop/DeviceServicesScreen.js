@@ -736,6 +736,14 @@ function IssueTile({ name, Icon, picked, onPress, open = false }) {
   );
 }
 
+// The whole input box is the tap target: a tap on its padding, the ₹ prefix or
+// the unit suffix focuses the field, not just the thin text line in the middle.
+export function FocusBox({ style, children }) {
+  const ref = useRef(null);
+  const kids = React.Children.map(children, (c) => (c && c.type === TextInput ? React.cloneElement(c, { ref }) : c));
+  return <Pressable style={style} onPress={() => ref.current?.focus()} accessible={false}>{kids}</Pressable>;
+}
+
 // One picked issue: icon, name and remove on top; then one row with
 // "Price [₹ box]" on the left and "Warranty [box Months]" on the right.
 export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge, onChargeChange, warranty, onWarrantyChange, onRemove, note, onNoteChange }) {
@@ -772,7 +780,7 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
           {[['Price', price, onPriceChange], ['Service Charge', charge, onChargeChange]].map(([l, v, on]) => (
             <View key={l} style={{ flex: 1, minWidth: 0 }}>
               <Text style={[label, { marginBottom: 4 }]} numberOfLines={1}>{l}</Text>
-              <View style={box}>
+              <FocusBox style={box}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: MUTED, marginRight: 4 }}>₹</Text>
                 <TextInput
                   placeholder="0"
@@ -787,12 +795,12 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
                   accessibilityLabel={l}
                   style={{ flex: 1, paddingVertical: 0, fontSize: 14, fontWeight: '700', color: INK }}
                 />
-              </View>
+              </FocusBox>
             </View>
           ))}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[label, { marginBottom: 4 }]} numberOfLines={1}>Warranty</Text>
-            <View style={box}>
+            <FocusBox style={box}>
               <TextInput
                 placeholder="0"
                 placeholderTextColor={PLACEHOLDER}
@@ -808,7 +816,7 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
                 style={{ flex: 1, paddingVertical: 0, fontSize: 14, fontWeight: '700', color: INK }}
               />
               <Text style={{ fontSize: 12, fontWeight: '600', color: MUTED, marginLeft: 4 }}>Mo</Text>
-            </View>
+            </FocusBox>
           </View>
         </View>
       ) : (
@@ -817,7 +825,7 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
       <View className="flex-row" style={{ marginTop: 10, gap: 10, justifyContent: 'space-between' }}>
         <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={label}>Price</Text>
-          <View style={[box, { width: 96 }]}>
+          <FocusBox style={[box, { width: 96 }]}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: MUTED, marginRight: 4 }}>₹</Text>
             <TextInput
               placeholder="0"
@@ -831,11 +839,11 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
               cursorColor={ICON_TINT}
               style={{ flex: 1, paddingVertical: 0, fontSize: 14, fontWeight: '700', color: INK }}
             />
-          </View>
+          </FocusBox>
         </View>
         <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={label}>Warranty</Text>
-          <View style={[box, { width: 96 }]}>
+          <FocusBox style={[box, { width: 96 }]}>
             <TextInput
               placeholder="0"
               placeholderTextColor={PLACEHOLDER}
@@ -852,7 +860,7 @@ export function SelectedIssueRow({ name, sub, Icon, price, onPriceChange, charge
             <Text style={{ fontSize: 12, fontWeight: '600', color: MUTED, marginLeft: 4 }}>
               {String(warranty) === '1' ? 'Month' : 'Months'}
             </Text>
-          </View>
+          </FocusBox>
         </View>
       </View>
       )}

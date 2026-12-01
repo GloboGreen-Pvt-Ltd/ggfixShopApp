@@ -37,7 +37,7 @@ const canAssign = (t) => t?.isAvailable !== false;
  *
  * items: [{ ticket, device }] — the created tickets with their device record.
  */
-export default function TechnicianAssignPanel({ items = [], direct = false, assignedTo = null, assignedMap = null, onAssigned, onClose }) {
+export default function TechnicianAssignPanel({ items = [], direct = false, assignedTo = null, assignedMap = null, onAssigned, onClose, allowLater = true, onTechsLoaded }) {
   const bulk = items.length > 1;
   const [mode, setMode] = useState(bulk ? 'all' : 'each');
   const [techs, setTechs] = useState([]);
@@ -66,7 +66,9 @@ export default function TechnicianAssignPanel({ items = [], direct = false, assi
       // Owner as Technician ON → "Myself" first (same as Booking Details assign).
       const self = ot?.enabled && ot.technicianId
         ? { id: ot.technicianId, name: 'Myself', roleLabel: 'Owner', _self: true } : null;
-      setTechs(self ? [self, ...list.filter((t) => t.id !== self.id)] : list);
+      const finalList = self ? [self, ...list.filter((t) => t.id !== self.id)] : list;
+      setTechs(finalList);
+      onTechsLoaded?.(finalList.filter(canAssign).length);
     } catch (e) {
       setTechs([]);
       setLoadError(e?.message || 'Could not load technicians.');
@@ -203,6 +205,12 @@ export default function TechnicianAssignPanel({ items = [], direct = false, assi
         {direct && busy ? <ActivityIndicator color={ACCENT} style={{ marginBottom: 8 }} /> : null}
         {direct && failedCount ? <Text style={{ color: RED, fontSize: 12, marginBottom: 8 }}>{Object.values(failed)[0]}</Text> : null}
         {direct && loading ? <ActivityIndicator color={ACCENT} /> : null}
+        {direct && !loading && loadError ? (
+          <Pressable onPress={load} style={{ paddingVertical: 8 }}><Text style={{ color: RED, fontSize: 12, fontWeight: '700' }}>{loadError} Tap to retry.</Text></Pressable>
+        ) : null}
+        {direct && !loading && !loadError && !techs.length ? (
+          <Text style={{ fontSize: 12.5, color: MUTED, marginBottom: 8 }}>No technicians found for this shop. Add one in Employees, then assign from Jobs.</Text>
+        ) : null}
     </>
   );
 
@@ -228,7 +236,7 @@ export default function TechnicianAssignPanel({ items = [], direct = false, assi
       {/* Bulk: three ways to assign. */}
       {bulk ? (
         <View className="flex-row" style={{ gap: 6, marginTop: 10 }}>
-          {MODES.map((m) => {
+          {MODES.filter((m) => allowLater || m.key !== 'later').map((m) => {
             const on = mode === m.key;
             return (
               <Pressable

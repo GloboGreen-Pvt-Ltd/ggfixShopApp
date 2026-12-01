@@ -37,6 +37,7 @@ import { launchCamera } from '../../../components/InAppCamera';
 import { createAudioPlayer } from 'expo-audio';
 import { notify } from '../../../components/confirm';
 import { uploadMedia } from '../../../api/masterData';
+import shrinkPhoto from '../../../utils/shrinkPhoto';
 import DeviceSecurityLockSheet from './DeviceSecurityLockSheet';
 import { rs } from '../../../utils/responsive';
 import { useResponsive } from '../../../theme/responsive';
@@ -175,7 +176,9 @@ export default function DeviceInformationScreen({ navigation, route }) {
         // exactly what the camera captured (no implicit aspect-ratio cropping).
         allowsEditing: false,
         aspect: !slot.isVideo ? [3, 4] : undefined,
-        quality: 0.7,
+        // 1 = the picker copies the file (no full-size decode → no OOM crash in
+        // the APK); shrinkPhoto then downsamples it for upload.
+        quality: 1,
         // Shorter + medium quality keeps a coverage clip under the server's
         // upload limit (Android honours only the duration).
         videoMaxDuration: 15,
@@ -185,7 +188,7 @@ export default function DeviceInformationScreen({ navigation, route }) {
         ? await launchCamera(opts)
         : await ImagePicker.launchImageLibraryAsync(opts);
       if (result.canceled || !result.assets?.[0]) return;
-      const asset = result.assets[0];
+      const asset = slot.isVideo ? result.assets[0] : await shrinkPhoto(result.assets[0]);
       // Check before uploading: an over-limit file used to fail mid-upload
       // with a raw server error.
       if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) {

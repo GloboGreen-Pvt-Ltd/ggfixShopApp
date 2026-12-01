@@ -41,6 +41,7 @@ import { MaterialDatePicker, MaterialTimePicker } from '../../../components/Mate
 import { useResponsive } from '../../../theme/responsive';
 import { rf, rs } from '../../../utils/responsive';
 import { uploadMedia } from '../../../api/masterData';
+import shrinkPhoto from '../../../utils/shrinkPhoto';
 import { lockTypesFor, resolveSpecCategory } from '../../../utils/deviceSpecs';
 import { useImeiApplies } from '../../../utils/imeiPolicy';
 
@@ -527,10 +528,10 @@ export default function ServicePriceEstimateScreen({ navigation, route }) {
     try {
       const opts = isVideo
         ? { mediaTypes: 'videos', allowsEditing: false, videoMaxDuration: 15, videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium }
-        : { mediaTypes: 'images', allowsEditing: false, quality: 0.7 };
+        : { mediaTypes: 'images', allowsEditing: false, quality: 1 }; // no full-size decode; shrinkPhoto downsizes
       const result = fromCamera ? await launchCamera(opts) : await ImagePicker.launchImageLibraryAsync(opts);
       if (result.canceled || !result.assets?.[0]) return;
-      await uploadMediaAsset(result.assets[0], isVideo, target);
+      await uploadMediaAsset(isVideo ? result.assets[0] : await shrinkPhoto(result.assets[0]), isVideo, target);
     } catch (e) {
       notify('Upload failed', e?.message || 'Try again');
     }

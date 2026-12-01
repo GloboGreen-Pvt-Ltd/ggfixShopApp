@@ -286,7 +286,9 @@ export async function checkDevicePhoto(uri, category) {
   const t0 = Date.now();
   try {
     console.log(`[PHOTO CHECK] start · ${category}`);
-    base = await M.ImageManipulator.manipulate(uri).renderAsync();
+    // Downsample while decoding: a full-size 50–200 MP photo would not fit the
+    // APK heap (OutOfMemoryError). 2048 px is above every edge used below.
+    base = await M.ImageManipulator.manipulate(uri, { maxWidth: 2048, maxHeight: 2048 }).renderAsync();
     const W = base.width;
     const H = base.height;
     console.log(`[PHOTO CHECK] image ${W}x${H} loaded (+${Date.now() - t0} ms)`);

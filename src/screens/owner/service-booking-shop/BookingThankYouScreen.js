@@ -123,6 +123,11 @@ export default function BookingThankYouScreen({ navigation, route }) {
   const [assignedMap, setAssignedMap] = useState(null); // ticketId → tech, survives popup close
   const [assignOpen, setAssignOpen] = useState(false); // Assign Technician popup
   const [qrTicketId, setQrTicketId] = useState(null); // Print QR Label popup
+  // Technician assignment is mandatory: Done / Back stay blocked until every
+  // booked ticket has one. The only exit without it is a shop with no
+  // assignable technician at all (otherwise the screen would be a dead end).
+  const [noTechs, setNoTechs] = useState(false);
+  const allAssigned = bookedTickets.every(({ ticket }) => assignedMap?.[ticket.id] || ticket.assignedTechnicianId);
 
   // Assign — scrolls up to the inline Assign Technician section (Assign All /
   // Individually / Later for a bulk booking, one picker for a single device).
@@ -178,11 +183,16 @@ export default function BookingThankYouScreen({ navigation, route }) {
   // back here. popTo returns to the existing tabs and drops the finished
   // booking stack (wizard + this screen) from the back history.
   const goHome = useCallback(() => navigation.popTo('OwnerTabs', { screen: 'Home' }), [navigation]);
+  const finish = useCallback(() => {
+    if (allAssigned || noTechs) { goHome(); return; }
+    notify('Assign a technician', 'Assign a technician to this booking before you finish.');
+    setAssignOpen(true);
+  }, [allAssigned, noTechs, goHome]);
   useEffect(() => { navigation.setOptions({ gestureEnabled: false }); }, [navigation]);
   useFocusEffect(useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { goHome(); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { finish(); return true; });
     return () => sub.remove();
-  }, [goHome]));
+  }, [finish]));
 
   const r = useResponsive();
   const insets = useSafeAreaInsets();
@@ -228,7 +238,7 @@ export default function BookingThankYouScreen({ navigation, route }) {
             <View className="flex-1">
               <Text className="font-extrabold" style={{ fontSize: 13, color: PRIMARY }}>Booking confirmed!</Text>
               <Text style={{ fontSize: 11, color: TEXT_SECONDARY, marginTop: 1 }} numberOfLines={2}>
-                Your request is ready for technician assignment.
+                {allAssigned ? 'Technician assigned. You can finish the booking.' : 'Assign a technician to finish this booking.'}
               </Text>
             </View>
           </View>
@@ -239,7 +249,7 @@ export default function BookingThankYouScreen({ navigation, route }) {
             <ActionTile icon="barcode-outline" label="QR Print" color="#B45309" tint="#FFF0D2" onPress={printBarcode} />
           </View>
           <Pressable
-            onPress={goHome}
+            onPress={finish}
             accessibilityRole="button"
             accessibilityLabel="Done"
             className="items-center justify-center active:opacity-80"
@@ -255,7 +265,7 @@ export default function BookingThankYouScreen({ navigation, route }) {
         <Pressable onPress={() => setAssignOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: rs(16) }}>
           <Pressable onPress={() => {}} style={{ backgroundColor: '#FFFFFF', borderRadius: 20, paddingVertical: rs(8), maxHeight: '85%', width: '100%', maxWidth: 520, alignSelf: 'center' }}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-            <TechnicianAssignPanel items={bookedTickets} direct={bookedTickets.length === 1} assignedTo={assignedTech} assignedMap={assignedMap} onAssigned={(t, map) => { setAssignedTech(t); setAssignedMap(map); setAssignOpen(false); notify('Technician assigned', `Assigned to ${t?.name || t?.fullName || 'technician'}.`); }} onClose={() => setAssignOpen(false)} />
+            <TechnicianAssignPanel items={bookedTickets} direct={bookedTickets.length === 1} assignedTo={assignedTech} assignedMap={assignedMap} allowLater={false} onTechsLoaded={(n) => setNoTechs(n === 0)} onAssigned={(t, map) => { setAssignedTech(t); setAssignedMap(map); setAssignOpen(false); notify('Technician assigned', `Assigned to ${t?.name || t?.fullName || 'technician'}.`); }} onClose={() => setAssignOpen(false)} />
             </ScrollView>
           </Pressable>
         </Pressable>
