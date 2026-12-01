@@ -160,13 +160,18 @@ export default function DevicePhotoCaptureScreen({ navigation, route }) {
     if (busy.current) return;
     busy.current = true;
     try {
-      const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: false, quality: 0.9 });
+      // quality 1: the picker copies the file instead of decoding it at full size
+      // (OOM crash on large photos in the APK); the check downsamples it.
+      const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: false, quality: 1 });
       const asset = pick.canceled ? null : pick.assets?.[0];
       if (!asset?.uri) {
         if (gallery) navigation.goBack();
         return;
       }
       await check(asset.uri);
+    } catch (e) {
+      setResult({ status: 'error', message: e?.message || 'Could not open the photo.' });
+      setPhase('review');
     } finally {
       busy.current = false;
     }
