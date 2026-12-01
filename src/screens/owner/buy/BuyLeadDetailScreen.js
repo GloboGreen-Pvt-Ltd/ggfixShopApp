@@ -254,7 +254,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       right={<BellButton navigation={navigation} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.primary || '#035C6C']} tintColor={C.primary || '#035C6C'} />}
     >
-      {mode === 'detail' ? <ImageCarousel images={leadDevice?.images?.length ? leadDevice.images : leadImages(l)} size={imgSize} /> : (
+      {mode === 'detail' ? <ImageCarousel images={[...new Set([...(leadDevice?.images || []).filter((u) => typeof u === 'string' && /^https?:/.test(u)), ...leadImages(l)])]} size={imgSize} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
           <Thumb uri={l.productImage} size={56} radius={10} />
           <Text numberOfLines={2} style={{ flex: 1, marginLeft: 10, fontSize: rf(12), color: C.muted }}>Quote a fixed buying price and how you will collect the device.</Text>
@@ -439,7 +439,7 @@ function SummaryRow({ Icon, label, value, last }) {
 const isNo = (a) => /^no\b/i.test(String(a || '').trim());
 
 function ConditionSummaryCard({ device, fallback, listing }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true); // everything the customer submitted, shown up front
   const d = device || {};
   const conditions = d.conditions?.length ? d.conditions : (fallback?.conditions || []).map((c) => ({ group: c.group, option: c.option }));
   const screening = d.screening?.length ? d.screening : (fallback?.screening || []);
@@ -450,6 +450,7 @@ function ConditionSummaryCard({ device, fallback, listing }) {
     { Icon: Smartphone, label: 'Brand', value: d.brandName },
     { Icon: Smartphone, label: 'Model', value: d.modelName || listing?.productName },
     { Icon: Hash, label: 'Model Number', value: d.modelNumber },
+    { Icon: CircleCheck, label: 'Device Status', value: d.workingCondition ? human(d.workingCondition) : null },
     { Icon: Cpu, label: 'RAM', value: d.ramLabel },
     { Icon: Database, label: 'Storage', value: d.storageLabel },
     { Icon: Palette, label: 'Colour', value: d.color },
