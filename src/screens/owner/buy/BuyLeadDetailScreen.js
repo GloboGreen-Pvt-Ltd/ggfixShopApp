@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowRight, Check, ClipboardList, CircleCheck, Clock, Lock, Navigation, Phone, Send, ShoppingCart, Store, Truck, XCircle } from 'lucide-react-native';
 import { getListingOrigin, listingConditionLabel, listingCustomerName } from '../../../api/nearbyListings';
@@ -38,6 +38,7 @@ const leadImages = (l) => {
 // Auto-advancing image strip: swipe any time; a touch pauses it for a few
 // seconds; the timer stops when the screen loses focus or unmounts.
 function ImageCarousel({ images, size }) {
+  const [preview, setPreview] = useState(null); // full-screen photo
   const ref = useRef(null);
   const [index, setIndex] = useState(0);
   const pausedUntil = useRef(0);
@@ -70,13 +71,18 @@ function ImageCarousel({ images, size }) {
       >
         {images.map((u) => (broken[u]
           ? <View key={u} style={{ width: size, height: Math.min(size, 240), alignItems: 'center', justifyContent: 'center' }}><Thumb uri={null} size={72} radius={12} /></View>
-          : <Image key={u} source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors onError={() => setBroken((b) => ({ ...b, [u]: true }))} />))}
+          : <Pressable key={u} onPress={() => { pause(); setPreview(u); }} accessibilityRole="imagebutton" accessibilityLabel="Open photo"><Image source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors onError={() => setBroken((b) => ({ ...b, [u]: true }))} /></Pressable>))}
       </ScrollView>
       {images.length > 1 ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, paddingVertical: 6 }}>
           {images.map((u, i) => <View key={u} style={{ height: 6, width: i === index ? 14 : 6, borderRadius: 3, backgroundColor: i === index ? C.green : '#D1D5DB' }} />)}
         </View>
       ) : null}
+      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+        <Pressable onPress={() => setPreview(null)} accessibilityRole="button" accessibilityLabel="Close photo" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }}>
+          {preview ? <Image source={{ uri: preview }} style={{ width: '100%', height: '80%' }} resizeMode="contain" /> : null}
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -236,7 +242,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       right={<BellButton navigation={navigation} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.primary || '#035C6C']} tintColor={C.primary || '#035C6C'} />}
     >
-      {mode === 'detail' ? <ImageCarousel images={leadImages(l)} size={imgSize} /> : (
+      {mode === 'detail' ? <ImageCarousel images={leadImages({ ...l, photos: [...(Array.isArray(l.photos) ? l.photos : []), ...(mine?.photos || []), ...(mine?.device?.images || [])] })} size={imgSize} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
           <Thumb uri={l.productImage} size={56} radius={10} />
           <Text numberOfLines={2} style={{ flex: 1, marginLeft: 10, fontSize: rf(12), color: C.muted }}>Quote a fixed buying price and how you will collect the device.</Text>
