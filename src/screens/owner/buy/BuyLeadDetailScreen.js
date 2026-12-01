@@ -42,6 +42,7 @@ function ImageCarousel({ images, size }) {
   const [index, setIndex] = useState(0);
   const pausedUntil = useRef(0);
   const idx = useRef(0);
+  const [broken, setBroken] = useState({}); // uri -> failed to load: placeholder instead of a blank frame
   useFocusEffect(useCallback(() => {
     if (images.length < 2) return undefined;
     const t = setInterval(() => {
@@ -67,7 +68,9 @@ function ImageCarousel({ images, size }) {
         onTouchStart={pause}
         onMomentumScrollEnd={(e) => { idx.current = Math.round(e.nativeEvent.contentOffset.x / size); setIndex(idx.current); pause(); }}
       >
-        {images.map((u) => <Image key={u} source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors />)}
+        {images.map((u) => (broken[u]
+          ? <View key={u} style={{ width: size, height: Math.min(size, 240), alignItems: 'center', justifyContent: 'center' }}><Thumb uri={null} size={72} radius={12} /></View>
+          : <Image key={u} source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors onError={() => setBroken((b) => ({ ...b, [u]: true }))} />))}
       </ScrollView>
       {images.length > 1 ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, paddingVertical: 6 }}>

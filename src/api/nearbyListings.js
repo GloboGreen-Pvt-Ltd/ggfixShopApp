@@ -51,7 +51,9 @@ export async function fetchNearbyListings(origin) {
   if (origin?.sellerId) params.excludeSellerId = origin.sellerId;
   const data = await marketplaceApi.get('/marketplace/buy/nearby', { query: params });
   const list = Array.isArray(data) ? data : data?.content ?? data?.data ?? [];
-  return (list || []).filter((l) => !isOwnListing(origin, l));
+  // Frontend safeguard (the server already filters): only live listings — never a cancelled,
+  // reserved, sold, draft or inactive one, even from a stale cache.
+  return (list || []).filter((l) => !isOwnListing(origin, l) && (!l?.status || String(l.status).toUpperCase() === 'AVAILABLE'));
 }
 
 // ── Shared display helpers (same rules as OwnerBuyListingScreen) ────────────

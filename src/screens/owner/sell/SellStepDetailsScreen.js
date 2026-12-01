@@ -286,8 +286,7 @@ function PartAccessoryDetails({ navigation }) {
       if (!p.brandId) e.brand = 'Select a brand';
       if (hasSeries && !p.seriesId) e.series = 'Select a series';
       if (!p.modelId) e.model = 'Select a model';
-      if (specs.length && !p.storageLabel) e.spec = 'Select a variant';
-      if (!specs.length && p.modelId && !p.storageLabel) e.storage = 'Select storage';
+      // Variant / storage are optional (not every device has one); a picked value comes from the model's own list.
       if (imei && !/^\d{15}$/.test(imei)) e.imei = 'IMEI must be 15 digits';
     }
     if (isPart) {
@@ -368,11 +367,11 @@ function PartAccessoryDetails({ navigation }) {
 
       {isDevice && p.modelId ? (
         specs.length ? (
-          <SelectField label="Variant / Specs" required value={specLabel} placeholder="Select RAM & storage" onPress={() => open('spec', 'Variant')} error={errors.spec} />
+          <SelectField label="Variant / Specs" hint="(Optional)" value={specLabel} placeholder="Select RAM & storage" onPress={() => open('spec', 'Variant')} error={errors.spec} />
         ) : (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <SelectField style={{ flex: 1 }} label="RAM" hint="(Optional)" value={p.ramLabel} placeholder="Select" onPress={() => open('ram', 'RAM')} />
-            <SelectField style={{ flex: 1 }} label="Storage" required value={p.storageLabel} placeholder="Select" onPress={() => open('storage', 'Storage')} error={errors.storage} />
+            <SelectField style={{ flex: 1 }} label="Storage" hint="(Optional)" value={p.storageLabel} placeholder="Select" onPress={() => open('storage', 'Storage')} error={errors.storage} />
           </View>
         )
       ) : null}
