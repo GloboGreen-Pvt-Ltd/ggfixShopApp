@@ -233,7 +233,7 @@ export default function BuyInspectionScreen({ navigation, route }) {
     if (unpicked) throw new Error(`Choose the ${unpicked.name} condition.`);
     const missing = rows.find((r) => !r.done);
     if (missing) throw new Error(`Complete “${missing.label}”.`);
-    if (v.modelOk === false && !v.notes.trim()) throw new Error('Describe the model mismatch under Damage / Issues.');
+    if (v.modelOk === false && !String(v.notes || '').trim()) throw new Error('Describe the model mismatch under Damage / Issues.');
     if (photos.some((x) => x.status === 'uploading')) throw new Error('Wait for the photos to finish uploading.');
     const done = photos.filter((x) => x.status === 'done').map((x) => x.url);
     if (done.length < 2) throw new Error('Add at least 2 device photos.');
@@ -246,7 +246,7 @@ export default function BuyInspectionScreen({ navigation, route }) {
       batteryHealth: v.battery ? Number(v.battery) : null,
       accessories: v.accessories || [],
       photos: done,
-      notes: v.notes.trim() || null,
+      notes: String(v.notes || '').trim() || null,
       // The verified device condition, stored beside (never over) the customer's answers.
       ...(({ screeningAnswers, conditions, issues: functionalIssues }) => ({ screeningAnswers, conditions, functionalIssues }))(
         toSubmission({ questions, answers, selected, issues, picked }),
