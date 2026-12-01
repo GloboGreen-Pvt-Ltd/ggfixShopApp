@@ -38,7 +38,7 @@ export function purchaseHero(o) {
       if (o.pickup?.inspectedAt) return { Icon: ClipboardCheck, title: 'Approve Final Price', sub: 'Review the doorstep inspection and approve the price', tint: C.amberBg, fg: C.amber };
       if (o.pickup?.otpVerifiedAt) return { Icon: ShieldCheck, title: 'Inspecting at Customer', sub: `${who || 'The employee'} verified the OTP`, tint: C.mint, fg: C.teal };
       return { Icon: Truck, title: 'Pickup On the Way', sub: `${who || 'The employee'} is going to the customer`, tint: C.mint, fg: C.teal };
-    case 'PICKED_UP': return { Icon: PackageCheck, title: 'Device Picked Up', sub: 'Verify the handover when it reaches the shop', tint: C.mint, fg: C.teal };
+    case 'PICKED_UP': return { Icon: PackageCheck, title: 'Purchase Completed – Handover Pending', sub: 'Customer paid and the device is collected. Verify the handover when it reaches the shop.', tint: C.mint, fg: C.teal };
     case 'DEVICE_RECEIVED': return { Icon: ShieldCheck, title: 'Device Received', sub: 'Inspect the device next', tint: C.amberBg, fg: C.amber };
     case 'INSPECTED': return { Icon: IndianRupee, title: 'Inspection Done', sub: 'Confirm the quote or revise the price', tint: C.amberBg, fg: C.amber };
     case 'PRICE_REVISION_PENDING': return { Icon: Clock, title: 'Waiting for Customer', sub: `Revised price ${money(o.revision?.amount)} sent for approval`, tint: C.amberBg, fg: C.amber };
