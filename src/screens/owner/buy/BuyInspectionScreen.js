@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { launchCamera } from '../../../components/InAppCamera';
 import { Camera, Check, ImagePlus, Plus, X } from 'lucide-react-native';
-import { uploadMedia } from '../../../api/masterData';
+import { uploadMedia, getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues } from '../../../api/masterData';
+import {
+  ConditionGroupsSection, FunctionalIssuesSection, ScreeningSection, applyPick, compareMaps, hasConditionData, issueNameMap, norm, normalizeCondition,
+  seedAnswers, seedConditions, seedIssues, toSubmission, useConditionMaster,
+} from '../../../components/deviceCondition';
 import { savePurchaseInspection } from '../../../api/orders';
 import { showToast } from '../../../components/Toast';
 import { rf } from '../../../utils/responsive';
@@ -24,6 +28,11 @@ export const INSPECTION_CHECKS = [
 const CONDITIONS = ['Like New', 'Excellent', 'Good', 'Fair', 'Poor'].map((c) => ({ value: c, label: c }));
 const ACCESSORIES = ['Charger', 'Cable', 'Box', 'Bill / Invoice', 'Earphones', 'Case'].map((a) => ({ value: a, label: a }));
 const STATUSES = ['DEVICE_RECEIVED', 'INSPECTED'];
+const MASTER_API = { getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues };
+// The purchase carries no category id, so master data comes back for every
+// category: keep each question / issue once, and only the condition groups the
+// customer answered (all of them when the customer answered none).
+const uniqBy = (list, key) => { const seen = new Set(); return list.filter((x) => { const k = norm(key(x)); return k && !seen.has(k) && seen.add(k); }); };
 const MAX_PHOTOS = 8;
 
 const luhn = (s) => [...s].reverse().reduce((sum, ch, i) => {
@@ -87,6 +96,35 @@ export default function BuyInspectionScreen({ navigation, route }) {
     }
   }
   const set = (patch) => setV((cur) => ({ ...cur, ...patch }));
+
+  // Device condition — the same questionnaire and cards as the customer's Device
+  // Condition page (shared components/deviceCondition). Pre-filled from a saved
+  // inspection, else from the customer's answers; differences are flagged. The
+  // customer's own answers (customerAnswers) are never changed.
+  const flow = String(o?.customerAnswers?.workingCondition || '').toUpperCase() === 'DEAD' ? 'DEAD' : 'WORKING';
+  const master = useConditionMaster(MASTER_API, null, flow);
+  const customer = useMemo(() => { const c = normalizeCondition(o?.customerAnswers, issueNameMap(master.issues)); return hasConditionData(c) ? c : null; }, [o?.customerAnswers, master.issues]);
+  const custGroups = useMemo(() => new Set((customer?.conditions || []).map((c) => norm(c.group))), [customer]);
+  const questions = useMemo(() => uniqBy(master.questions, (q) => q.question), [master.questions]);
+  const groups = useMemo(() => {
+    const all = uniqBy(master.groups, (g) => g.name || g.code);
+    const mine = all.filter((g) => custGroups.has(norm(g.name)));
+    return mine.length ? mine : all;
+  }, [master.groups, custGroups]);
+  const issues = useMemo(() => uniqBy(master.issues, (it) => it.name), [master.issues]);
+  const cmp = useMemo(() => compareMaps(customer), [customer]);
+  const [answers, setAnswers] = useState({});
+  const [selected, setSelected] = useState({});
+  const [picked, setPicked] = useState([]);
+  const [condSeeded, setCondSeeded] = useState(false);
+  useEffect(() => {
+    if (condSeeded || master.loading || !o) return;
+    setCondSeeded(true);
+    const src = o.inspection?.conditions?.length ? o.inspection : (o.customerAnswers || {});
+    setAnswers(seedAnswers(questions, src.screeningAnswers || src.screening || []));
+    setSelected(seedConditions(groups, master.optsByGroup, src.conditions || []));
+    setPicked(seedIssues(issues, src.functionalIssues || src.issues || []));
+  }, [condSeeded, master.loading, o, questions, groups, issues, master.optsByGroup]);
 
   const upload = async (asset) => {
     const key = `${Date.now()}-${Math.random()}`;
@@ -158,6 +196,10 @@ export default function BuyInspectionScreen({ navigation, route }) {
   const cur = sheet ? SHEETS[sheet] : null;
 
   const save = () => run('save', async () => {
+    const unanswered = questions.find((q) => !answers[q.id]);
+    if (unanswered) throw new Error(`Answer “${unanswered.question}”.`);
+    const unpicked = groups.find((g) => !selected[g.id]);
+    if (unpicked) throw new Error(`Choose the ${unpicked.name} condition.`);
     const missing = rows.find((r) => !r.done);
     if (missing) throw new Error(`Complete “${missing.label}”.`);
     if (v.modelOk === false && !v.notes.trim()) throw new Error('Describe the model mismatch under Damage / Issues.');
@@ -174,6 +216,10 @@ export default function BuyInspectionScreen({ navigation, route }) {
       accessories: v.accessories || [],
       photos: done,
       notes: v.notes.trim() || null,
+      // The verified device condition, stored beside (never over) the customer's answers.
+      ...(({ screeningAnswers, conditions, issues: functionalIssues }) => ({ screeningAnswers, conditions, functionalIssues }))(
+        toSubmission({ questions, answers, selected, issues, picked }),
+      ),
     });
     showToast({ type: 'success', title: 'Inspection saved', message: 'Confirm or revise the final price next.' });
     goToStep(navigation, d, route?.params?.leadRef);
@@ -185,6 +231,22 @@ export default function BuyInspectionScreen({ navigation, route }) {
       {o ? (
         <>
           <View style={{ marginTop: 6 }}><DeviceRow o={o} size={60} /></View>
+
+          {master.loading ? <ActivityIndicator color={C.teal} style={{ marginTop: 16 }} /> : (
+            <View>
+              <ScreeningSection questions={questions} answers={answers} compare={cmp.screening} onAnswer={(id, opt) => setAnswers((a) => ({ ...a, [id]: opt }))} />
+              <ConditionGroupsSection
+                groups={groups}
+                optsByGroup={master.optsByGroup}
+                selected={selected}
+                device={o}
+                compare={cmp.conditions}
+                onPick={(g, x) => setSelected((cur) => applyPick(cur, g, x))}
+              />
+              <FunctionalIssuesSection issues={issues} picked={picked} compare={customer ? cmp.issues : undefined}
+                onToggle={(id) => setPicked((cur) => (cur.includes(id) ? cur.filter((y) => y !== id) : [...cur, id]))} />
+            </View>
+          )}
 
           <Section title="Inspection Checklist">
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12 }}>

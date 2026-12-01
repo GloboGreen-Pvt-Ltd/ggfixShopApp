@@ -5,6 +5,7 @@ import { rf } from '../../../utils/responsive';
 import { C, PrimaryButton, Section, money } from '../sell/kit';
 import { inspectionReasons } from './BuyFinalPriceScreen';
 import { DeviceRow, PurchasePage, goToStep, purchaseRoute, up, usePurchase, whenLabel } from './purchaseKit';
+import { DeviceConditionSummary, DifferencesCard, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
 
 // Inspection Review (pickup): what the customer listed beside what the
 // employee found at the customer's place after the OTP (GET shop-purchases
@@ -77,14 +78,12 @@ export default function BuyInspectionReviewScreen({ navigation, route }) {
 
   const decide = ['CONFIRM_PICKUP_QUOTE', 'APPROVE_PICKUP_REVISION', 'REVISE_PICKUP_PRICE', 'REQUEST_REINSPECTION'].some((a) => (o?.allowedActions || []).includes(a));
   const recheck = up(rev?.status) === 'REINSPECT';
-  const ans = o?.customerAnswers || {};
-  const custBits = [
-    ans.workingCondition ? `Working: ${String(ans.workingCondition).replace(/_/g, ' ').toLowerCase()}` : null,
-    ...(ans.conditions || []).map((c) => (c?.group ? `${c.group}: ${c.option || '—'}` : c?.option)).filter(Boolean),
-    (ans.issues || []).length ? `Problems: ${ans.issues.map((i) => String(i).replace(/_/g, ' ').toLowerCase()).join(', ')}` : null,
-    ...(ans.screening || []).map((q) => (q?.question ? `${q.question} ${q.answer || '—'}` : null)).filter(Boolean),
-    (ans.accessories || []).length ? `Accessories: ${ans.accessories.join(', ')}` : null,
-  ].filter(Boolean);
+  // Customer Submitted vs Actual Verified — the shared Device Condition cards.
+  // The customer's answers (customerAnswers) are shown as submitted, never overwritten.
+  const customer = normalizeCondition(o?.customerAnswers);
+  const custShown = hasConditionData(customer) ? customer : null;
+  const verified = normalizeCondition(pin);
+  const verShown = hasConditionData(verified) ? verified : null;
 
   const footer = !o || !pin ? null : decide ? (
     <PrimaryButton title={up(rev?.status) === 'SHOP_PENDING' ? `Decide Final Price · ${money(rev?.amount)}` : 'Decide Final Price'} iconRight={ArrowRight}
@@ -112,11 +111,9 @@ export default function BuyInspectionReviewScreen({ navigation, route }) {
             </View>
           ) : null}
 
-          {custBits.length ? (
-            <Section title="Customer's Answers">
-              <View style={{ backgroundColor: C.field, borderRadius: 14, padding: 12 }}>
-                {custBits.map((t, i) => <Text key={`${i}-${t}`} style={{ fontSize: rf(12), color: C.text, marginTop: i ? 4 : 0 }}>{`• ${t}`}</Text>)}
-              </View>
+          {custShown ? (
+            <Section title="Customer Submitted Condition">
+              <DeviceConditionSummary data={custShown} device={o} />
             </Section>
           ) : null}
 
@@ -148,8 +145,15 @@ export default function BuyInspectionReviewScreen({ navigation, route }) {
                   </View>
                   {rows.map((r, i) => <Row key={r.label} {...r} last={i === rows.length - 1} />)}
                 </View>
-                <Text style={{ fontSize: rf(11), color: C.muted, marginTop: 6 }}>Functional checks are the employee's results; the customer's own answers are listed under Customer's Answers.</Text>
+                <Text style={{ fontSize: rf(11), color: C.muted, marginTop: 6 }}>Functional checks are the employee's results; the customer's own answers are under Customer Submitted Condition.</Text>
               </Section>
+
+              {verShown ? (
+                <Section title="Actual Verified Condition">
+                  <DeviceConditionSummary data={verShown} compareTo={custShown} device={o} />
+                  {custShown ? <DifferencesCard customer={custShown} verified={verShown} remarks={rev?.pickupNote} priceReason={rev?.reason} /> : null}
+                </Section>
+              ) : null}
 
               <Section title={`Inspection Photos (${(pin.photos || []).length})`}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
