@@ -106,6 +106,12 @@ export function seedIssues(issues, priorIssues = []) {
   return issues.filter((it) => ids.has(it.id) || (it.code && keys.has(norm(it.code))) || keys.has(norm(it.name))).map((it) => it.id);
 }
 
+// Tap-to-pick / tap-again-to-clear for a condition group (o = null clears).
+export function applyPick(selected, g, o) {
+  if (!o || selected[g.id]?.id === o.id) { const n = { ...selected }; delete n[g.id]; return n; }
+  return { ...selected, [g.id]: { id: o.id, optionId: o.optionId, label: o.label, groupCode: g.code, groupName: g.name } };
+}
+
 // ── One submission shape for every app ──
 export function toSubmission({ questions = [], answers = {}, selected = {}, issues = [], picked = [] }) {
   return {

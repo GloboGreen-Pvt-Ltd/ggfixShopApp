@@ -13,6 +13,7 @@ import FunctionalArt from './FunctionalArt';
 import {
   FALLBACK_GROUPS, FALLBACK_ISSUES, FALLBACK_QUESTIONS, diffCondition, groupIcon, groupOpts, isNoAnswer, norm, sortGroups,
 } from './model';
+import { issuesFor } from './questionSets';
 
 export const ART = 52;
 const LABEL_LH = rlh(14);
@@ -142,16 +143,48 @@ const colsFor = (opts) => {
   return 1;
 };
 
-/** One card per condition group. compare: { [groupName|groupCode]: customerOption }. */
+/**
+ * One card per condition group. A picked group collapses to one "Group: option  [Change]"
+ * row; tapping the picked option again clears it (onPick(g, null)).
+ * compare: { [groupName|groupCode]: customerOption }.
+ */
 export function ConditionGroupsSection({ groups, optsByGroup, selected, onPick, device, cols: tileCols = 3, compare }) {
-  return groups.map((g) => {
+  const [reopen, setReopen] = useState({}); // groupId -> true while a picked group is expanded via Change
+  return <>{groups.map((g) => {
     const opts = groupOpts(g, optsByGroup);
     const kind = artKind(g);
     const cols = kind ? tileCols : colsFor(opts);
     const cust = compare?.[norm(g.code)] || compare?.[norm(g.name)];
     const pickedLabel = selected[g.id]?.label;
     const differs = !!(cust && pickedLabel && norm(cust) !== norm(pickedLabel));
-    const pick = (o) => onPick(g, o);
+    const pick = (o) => {
+      if (selected[g.id]?.id === o.id) { onPick(g, null); return; }
+      onPick(g, o);
+      setReopen((m) => ({ ...m, [g.id]: false }));
+    };
+    if (selected[g.id] && !reopen[g.id]) {
+      return (
+        <View key={g.id} style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: differs ? DIFF.line : '#E8EAEE', backgroundColor: differs ? DIFF.bg : '#FFFFFF' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ height: 18, width: 18, borderRadius: 9, backgroundColor: BRAND.green, alignItems: 'center', justifyContent: 'center' }}>
+              <Check size={11} color="#fff" strokeWidth={3} />
+            </View>
+            <Text numberOfLines={2} style={{ flex: 1, marginLeft: 8, fontSize: rf(12.5), color: BRAND.ink }}>
+              <Text style={{ fontWeight: '800' }}>{g.name}: </Text>{selected[g.id].label}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setReopen((m) => ({ ...m, [g.id]: true }))}
+              accessibilityRole="button"
+              accessibilityLabel={`Change ${g.name}`}
+              style={{ marginLeft: 8, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: BRAND.green }}
+            >
+              <Text style={{ fontSize: rf(11.5), fontWeight: '700', color: BRAND.green }}>Change</Text>
+            </TouchableOpacity>
+          </View>
+          {differs ? <DiffNote text={`Customer said: ${cust}`} /> : null}
+        </View>
+      );
+    }
     return (
       <ConditionCard key={g.id} Icon={groupIcon(g)} title={g.name}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 }}>
@@ -188,7 +221,7 @@ export function ConditionGroupsSection({ groups, optsByGroup, selected, onPick, 
         {differs ? <DiffNote text={`Customer said: ${cust}`} /> : null}
       </ConditionCard>
     );
-  });
+  })}</>;
 }
 
 /** Functional issues (optional, multi-select). compare: Set of the customer's issue names (normalised). */
@@ -223,8 +256,11 @@ export function compareMaps(customer) {
 }
 
 // ── Master data (questions / groups / options / issues) with the canonical fallbacks ──
-/** api: { getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues } from the app's master-data client. */
-export function useConditionMaster(api, categoryId, flow = 'WORKING') {
+/**
+ * api: { getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues } from the app's master-data client.
+ * catKey: categoryKey(device) — keeps only the functional issues that fit the category (null = all).
+ */
+export function useConditionMaster(api, categoryId, flow = 'WORKING', catKey = null) {
   const [state, setState] = useState({ loading: true, questions: [], groups: [], optsByGroup: {}, issues: [] });
   useEffect(() => {
     let alive = true;
@@ -247,11 +283,11 @@ export function useConditionMaster(api, categoryId, flow = 'WORKING') {
         questions: qs?.length ? qs : FALLBACK_QUESTIONS[f],
         groups,
         optsByGroup,
-        issues: is?.length ? is : FALLBACK_ISSUES.map((n, i) => ({ id: `f${i}`, name: n })),
+        issues: issuesFor(is, catKey, FALLBACK_ISSUES),
       });
     })();
     return () => { alive = false; };
-  }, [categoryId, flow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [categoryId, flow, catKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }
 

@@ -5,7 +5,7 @@ import { launchCamera } from '../../../components/InAppCamera';
 import { Camera, Check, ImagePlus, Plus, X } from 'lucide-react-native';
 import { uploadMedia, getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues } from '../../../api/masterData';
 import {
-  ConditionGroupsSection, FunctionalIssuesSection, ScreeningSection, compareMaps, hasConditionData, issueNameMap, norm, normalizeCondition,
+  ConditionGroupsSection, FunctionalIssuesSection, ScreeningSection, applyPick, compareMaps, hasConditionData, issueNameMap, norm, normalizeCondition,
   seedAnswers, seedConditions, seedIssues, toSubmission, useConditionMaster,
 } from '../../../components/deviceCondition';
 import { savePurchaseInspection } from '../../../api/orders';
@@ -241,7 +241,7 @@ export default function BuyInspectionScreen({ navigation, route }) {
                 selected={selected}
                 device={o}
                 compare={cmp.conditions}
-                onPick={(g, x) => setSelected((cur) => ({ ...cur, [g.id]: { id: x.id, optionId: x.optionId, label: x.label, groupCode: g.code, groupName: g.name } }))}
+                onPick={(g, x) => setSelected((cur) => applyPick(cur, g, x))}
               />
               <FunctionalIssuesSection issues={issues} picked={picked} compare={customer ? cmp.issues : undefined}
                 onToggle={(id) => setPicked((cur) => (cur.includes(id) ? cur.filter((y) => y !== id) : [...cur, id]))} />
