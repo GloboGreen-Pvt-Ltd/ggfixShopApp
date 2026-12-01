@@ -14,6 +14,7 @@ import { leadDistance, leadPrice } from './BuyLeadsScreen';
 import { up } from './purchaseKit';
 import { purchaseHero } from './PurchaseWorkflow';
 import { addLeadToCart, inLeadCart, removeLeadFromCart } from './leadCart';
+import { DeviceConditionSummary, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
 
 // Page 4 — a customer's sell request: device, condition, location; the shop's
 // quote and fulfilment choice (POST /sell-orders/listing-quotations). The
@@ -208,6 +209,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
   // Seller contact — whichever phone field the listing carries.
   // Accepted lead: the purchase order carries the real customer (name, phone, pickup address).
   const buyer = purchase?.address || {};
+  const custCondition = normalizeCondition(purchase?.customerAnswers || l?.customerAnswers);
   const sellerPlace = buyer.line || place;
   const sellerPhone = buyer.contactPhone || purchase?.customer?.phone || l.sellerPhone || l.customerPhone || l.phone || l.mobile || l.contactPhone || l.seller?.phone || l.customer?.phone || null;
   const callSeller = () => {
@@ -268,6 +270,13 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
           <InfoRow label="Posted" value={timeAgo(l.createdAt)} />
         </Card>
       </Section>
+      ) : null}
+
+      {/* The customer's own device-condition answers, read-only, in the same cards as the customer app. */}
+      {mode === 'detail' && hasConditionData(custCondition) ? (
+        <Section title="Customer Submitted Condition">
+          <DeviceConditionSummary data={custCondition} device={purchase || l} />
+        </Section>
       ) : null}
 
       {mode === 'detail' ? (
