@@ -11,7 +11,7 @@ import { BRAND, cardShadow, rf, rlh } from './theme';
 import ConditionArt, { artKind, artVariant, deviceShape } from './ConditionArt';
 import FunctionalArt from './FunctionalArt';
 import {
-  FALLBACK_GROUPS, FALLBACK_ISSUES, FALLBACK_QUESTIONS, diffCondition, groupIcon, groupOpts, isNoAnswer, norm, sortGroups,
+  ACCESSORIES, FALLBACK_GROUPS, FALLBACK_ISSUES, FALLBACK_QUESTIONS, WARRANTY, diffCondition, groupIcon, groupOpts, isNoAnswer, norm, sortGroups,
 } from './model';
 import { issuesFor } from './questionSets';
 
@@ -253,6 +253,53 @@ export function compareMaps(customer) {
   const conditions = {};
   customer.conditions.forEach((c) => { if (c.groupCode) conditions[norm(c.groupCode)] = c.option; conditions[norm(c.group)] = c.option; });
   return { screening, conditions, issues: new Set(customer.issues.map(norm)) };
+}
+
+/** Accessories (multi) — chips in the master palette. compare: Set of the customer's accessory labels (normalised). */
+export function AccessoriesSection({ selected, onToggle, items = ACCESSORIES, compare }) {
+  return (
+    <ConditionCard Icon={Package} title="Accessories" subtitle="Select what comes with the device (none is fine)">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 }}>
+        {items.map((a) => {
+          const on = selected.includes(a.id);
+          const flag = compare ? on !== compare.has(norm(a.label)) : false;
+          return (
+            <View key={a.id} style={{ width: '33.333%', padding: 3 }}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => onToggle(a.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                style={{ minHeight: 64, borderRadius: 12, padding: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: flag ? DIFF.bg : on ? BRAND.greenSoft : '#F7F8FB', borderWidth: 1.5, borderColor: flag ? DIFF.line : on ? BRAND.green : '#ECEEF3' }}>
+                <Ionicons name={a.icon || 'cube-outline'} size={22} color={on ? BRAND.green : BRAND.body} />
+                <Text numberOfLines={2} style={{ marginTop: 4, textAlign: 'center', fontSize: rf(11), fontWeight: '700', color: BRAND.ink }}>{a.label}</Text>
+                {on ? <TickBadge /> : null}
+              </TouchableOpacity>
+            </View>
+          );
+        })}
+      </View>
+    </ConditionCard>
+  );
+}
+
+/** Warranty (single) — same option tiles. compare: the customer's warranty label. */
+export function WarrantySection({ value, onPick, compare }) {
+  const cust = compare ? WARRANTY.find((w) => norm(w.label) === norm(compare) || norm(w.short) === norm(compare)) : null;
+  return (
+    <ConditionCard Icon={ShieldCheck} title="Warranty">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 }}>
+        {WARRANTY.map((w) => {
+          const on = value === w.id;
+          return (
+            <View key={w.id} style={{ width: '33.333%', padding: 3 }}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => onPick(w.id)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                style={{ minHeight: 44, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? BRAND.greenSoft : '#F7F8FB', borderWidth: 1.5, borderColor: on ? BRAND.green : '#ECEEF3' }}>
+                <Text numberOfLines={1} style={{ fontSize: rf(11.5), fontWeight: on ? '800' : '600', color: on ? BRAND.green : BRAND.ink }}>{w.short}</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })}
+      </View>
+      {cust && value && cust.id !== value ? <DiffNote text={`Customer said: ${cust.label}`} /> : null}
+    </ConditionCard>
+  );
 }
 
 // ── Master data (questions / groups / options / issues) with the canonical fallbacks ──

@@ -24,6 +24,23 @@ export const FALLBACK_GROUPS = [
 ];
 export const FALLBACK_ISSUES = ['Battery issue', 'Battery Replaced Local Market', 'Flash Light Not Working', 'Front Camera not working', 'Back Camera not working', 'Camera Glass Broken', 'Sim Slot Broken', 'Network issues', 'Speaker not working', 'Mic not working', 'Touch Id or Face Id not working', 'Volume Button not working', 'WiFi or Bluetooth not working', 'Charging Port not working', 'Proximity Sensor not working', 'Power button not working', 'Ear Speaker not working or low', 'Vibrator not working'];
 
+// Accessories & warranty (Customer App lists — same ids everywhere: accessoryCode / warrantyCode).
+export const ACCESSORIES = [
+  { id: 'original_charger', label: 'Original Charger', icon: 'flash-outline' },
+  { id: 'original_box', label: 'Original Box', icon: 'cube-outline' },
+  { id: 'purchase_invoice', label: 'Purchase Bill / Invoice', icon: 'receipt-outline' },
+];
+export const WARRANTY = [
+  { id: 'none', label: 'No Warranty', short: 'No Warranty' },
+  { id: 'lt_3', label: 'Less then 3 months', short: '< 3 months' },
+  { id: '3_6', label: '3 - 6 months', short: '3 - 6 months' },
+  { id: '6_11', label: '6 - 11 months', short: '6 - 11 months' },
+  { id: 'gt_11', label: 'More then 11 months', short: '> 11 months' },
+];
+// Laptop / audio / watch / tablet flows carry no warranty question.
+export const NO_WARRANTY_KEYWORDS = ['LAPTOP', 'AUDIO', 'WATCH', 'HEADPHONE', 'EARBUD', 'TABLET'];
+export const hasWarrantyQuestion = (device) => !NO_WARRANTY_KEYWORDS.some((k) => String(device?.categoryCode || device?.categoryName || '').toUpperCase().includes(k));
+
 export const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 // "BATTERY_ISSUE" → "Battery issue"; mixed-case text keeps its casing.
 export const human = (code) => {
