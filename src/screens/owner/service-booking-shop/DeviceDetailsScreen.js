@@ -110,7 +110,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
   // Category grid: 4 per row on phones, 6 on tablets.
   const catCols = winW >= 600 ? 6 : 4;
   const catImg = winW >= 600 ? 84 : 64; // tile art height (fills the tile width)
-  const brandCols = winW >= 600 ? 8 : 4;  // Brand grid: 4 per row on phones
+  const brandCols = winW >= 600 ? 5 : 3;  // Brand grid: 3 per row on phones (large logos, same as Customer)
   const modelCols = winW >= 600 ? 5 : 3;  // Model grid: 3 per row on phones
   const optCols = winW >= 900 ? 6 : winW >= 600 ? 5 : 3; // Colour / storage / spec tiles
   const seriesCols = winW >= 600 ? 6 : 4; // Series tiles
@@ -625,7 +625,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                         <GridTile
                           label={b.name}
                           image={resolveDeviceImageSource({ url: b.imageUrl, base64: b.imageBase64 })}
-                          imageSize={44}
+                          imageSize={84}
                           imageWidth="100%"
                           compact
                           padH={2}
@@ -638,7 +638,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                       <GridTile
                         label={brand?.custom ? brand.name : 'Other'}
                         icon={Plus}
-                        imageSize={35}
+                        imageSize={48}
                         on={!!brand?.custom}
                         onPress={() => setTypeSheet({
                           title: 'Other Brand',

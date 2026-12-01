@@ -36,6 +36,8 @@ const normalizeMobile = (value) => {
 // Address grid lines up row by row; paddingVertical 9 sits inside it.
 const INPUT_H = 48;
 const INPUT_STYLE = { height: INPUT_H, textAlignVertical: 'center', includeFontPadding: false };
+// Customer Name / Mobile: slightly larger text than the other fields (13 → 15).
+const KEY_INPUT_STYLE = { ...INPUT_STYLE, fontSize: 15 };
 
 // GGFIX palette. Explicit hexes rather than Tailwind's `primary` / `success`
 // tokens, because those still resolve to the old teal theme until the shared
@@ -781,12 +783,12 @@ export default function CustomerDetailsScreen({ navigation, route }) {
 
         {/* ── Essentials: name + mobile ── */}
         <Field label="Customer Name" required>
-          <FormTextInput icon={USER_ICON} placeholder="Customer name" value={data.name} onChangeText={(v) => { onName(v); setSearchField('name'); setQ(v); }} className={inputCls} style={INPUT_STYLE} cursorColor={ACCENT} autoCapitalize="words" returnKeyType="next" />
+          <FormTextInput icon={USER_ICON} placeholder="Customer name" value={data.name} onChangeText={(v) => { onName(v); setSearchField('name'); setQ(v); }} className={inputCls} style={KEY_INPUT_STYLE} cursorColor={ACCENT} autoCapitalize="words" returnKeyType="next" />
           {searchField === 'name' ? suggestions : null}
         </Field>
 
         <Field label="Mobile Number" required>
-          <FormTextInput icon={PHONE_ICON} placeholder="10-digit mobile number" keyboardType="number-pad" maxLength={10} value={data.phone} onChangeText={(v) => { const d = v.replace(/\D/g, ''); onPhone(d); setSearchField('phone'); setQ(d); }} className={inputCls} style={INPUT_STYLE} cursorColor={ACCENT} />
+          <FormTextInput icon={PHONE_ICON} placeholder="10-digit mobile number" keyboardType="number-pad" maxLength={10} value={data.phone} onChangeText={(v) => { const d = v.replace(/\D/g, ''); onPhone(d); setSearchField('phone'); setQ(d); }} className={inputCls} style={KEY_INPUT_STYLE} cursorColor={ACCENT} />
           {data.phone && normalizeMobile(data.phone).length !== 10 ? (
             <Text className="text-[11.5px] mt-1.5" style={{ color: '#B45309' }}>Enter all 10 digits.</Text>
           ) : null}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowRight, Check, ClipboardList, CircleCheck, Clock, Lock, Navigation, Phone, Send, ShoppingCart, Store, Truck, XCircle } from 'lucide-react-native';
+import { ArrowRight, Barcode, Check, ChevronDown, ChevronUp, ClipboardList, CircleCheck, Clock, Cpu, Database, Hash, Lock, MessageSquareText, Navigation, Package, Palette, Phone, Send, ShieldCheck, ShoppingCart, Smartphone, Store, Truck, Wrench, X, XCircle } from 'lucide-react-native';
 import { getListingOrigin, listingConditionLabel, listingCustomerName } from '../../../api/nearbyListings';
 import { getMyLeadQuote, getShopPurchase, submitLeadQuote } from '../../../api/orders';
 import { showToast } from '../../../components/Toast';
@@ -14,7 +14,7 @@ import { leadDistance, leadPrice } from './BuyLeadsScreen';
 import { up } from './purchaseKit';
 import { purchaseHero } from './PurchaseWorkflow';
 import { addLeadToCart, inLeadCart, removeLeadFromCart } from './leadCart';
-import { DeviceConditionSummary, deviceInfoRows, hasConditionData, normalizeCondition } from '../../../components/deviceCondition';
+import { WARRANTY, groupIcon, human, normalizeCondition } from '../../../components/deviceCondition';
 
 // Page 4 — a customer's sell request: device, condition, location; the shop's
 // quote and fulfilment choice (POST /sell-orders/listing-quotations). The
@@ -39,9 +39,11 @@ const leadImages = (l) => {
 // seconds; the timer stops when the screen loses focus or unmounts.
 function ImageCarousel({ images, size }) {
   const ref = useRef(null);
+  const [full, setFull] = useState(null); // full-screen preview uri
   const [index, setIndex] = useState(0);
   const pausedUntil = useRef(0);
   const idx = useRef(0);
+  const [broken, setBroken] = useState({}); // uri -> failed to load: placeholder instead of a blank frame
   useFocusEffect(useCallback(() => {
     if (images.length < 2) return undefined;
     const t = setInterval(() => {
@@ -67,13 +69,30 @@ function ImageCarousel({ images, size }) {
         onTouchStart={pause}
         onMomentumScrollEnd={(e) => { idx.current = Math.round(e.nativeEvent.contentOffset.x / size); setIndex(idx.current); pause(); }}
       >
-        {images.map((u) => <Image key={u} source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors />)}
+        {images.map((u) => (broken[u]
+          ? <View key={u} style={{ width: size, height: Math.min(size, 240), alignItems: 'center', justifyContent: 'center' }}><Thumb uri={null} size={72} radius={12} /></View>
+          : (
+            <Pressable key={u} onPress={() => { pause(); setFull(u); }} accessibilityRole="imagebutton" accessibilityLabel="Open photo full screen">
+              <Image source={{ uri: u }} style={{ width: size, height: Math.min(size, 240) }} resizeMode="contain" accessibilityIgnoresInvertColors onError={() => setBroken((b) => ({ ...b, [u]: true }))} />
+            </Pressable>
+          )))}
       </ScrollView>
       {images.length > 1 ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, paddingVertical: 6 }}>
           {images.map((u, i) => <View key={u} style={{ height: 6, width: i === index ? 14 : 6, borderRadius: 3, backgroundColor: i === index ? C.green : '#D1D5DB' }} />)}
         </View>
       ) : null}
+      <Modal visible={!!full} transparent animationType="fade" onRequestClose={() => setFull(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}>
+          <ScrollView maximumZoomScale={3} minimumZoomScale={1} centerContent contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+            {full ? <Image source={{ uri: full }} resizeMode="contain" style={{ width: '100%', height: 480 }} /> : null}
+          </ScrollView>
+          <Pressable onPress={() => setFull(null)} accessibilityRole="button" accessibilityLabel="Close photo" hitSlop={10}
+            style={{ position: 'absolute', top: 40, right: 20, height: 40, width: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+            <X size={22} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -93,6 +112,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
   const changeFulfil = () => { setPicked(false); drafts.set(l.id, { amount, fulfil, picked: false }); };
 
   const [mine, setMine] = useState(null); // { sellOrderId, orderStatus, quotation }
+  const [leadDevice, setLeadDevice] = useState(null); // the customer's full submission (photos, specs, answers)
   const [purchase, setPurchase] = useState(null); // shop purchase once the quote is accepted
   const [origin, setOrigin] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -114,6 +134,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
     try {
       const res = await getMyLeadQuote(l.id);
       setMine(res);
+      if (res?.device) setLeadDevice(res.device);
       setLoadError(null);
       // First visit with a quote already sent: show it in the form.
       const q = res?.quotation;
@@ -233,7 +254,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       right={<BellButton navigation={navigation} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.primary || '#035C6C']} tintColor={C.primary || '#035C6C'} />}
     >
-      {mode === 'detail' ? <ImageCarousel images={leadImages(l)} size={imgSize} /> : (
+      {mode === 'detail' ? <ImageCarousel images={leadDevice?.images?.length ? leadDevice.images : leadImages(l)} size={imgSize} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
           <Thumb uri={l.productImage} size={56} radius={10} />
           <Text numberOfLines={2} style={{ flex: 1, marginLeft: 10, fontSize: rf(12), color: C.muted }}>Quote a fixed buying price and how you will collect the device.</Text>
@@ -273,11 +294,7 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       ) : null}
 
       {/* The customer's own device-condition answers, read-only, in the same cards as the customer app. */}
-      {mode === 'detail' && hasConditionData(custCondition) ? (
-        <Section title="Customer Submitted Condition">
-          <DeviceConditionSummary data={custCondition} device={purchase || l} deviceInfo={deviceInfoRows({ ...l, ...(purchase || {}) })} />
-        </Section>
-      ) : null}
+      {mode === 'detail' ? <ConditionSummaryCard device={leadDevice} fallback={custCondition} listing={l} /> : null}
 
       {mode === 'detail' ? (
       <Section title="Seller Details">
@@ -357,18 +374,6 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
         editable={canSubmit}
         style={{ marginTop: accepted ? 8 : 18 }}
       />
-      {!accepted ? (
-        <PrimaryButton
-          title={sentOpen ? 'Update Quotation' : 'Submit Quotation'}
-          icon={Send}
-          small
-          onPress={() => submit('quote')}
-          loading={busy === 'quote'}
-          disabled={!canSubmit || !!busy || (sentOpen && !edited)}
-          style={{ marginTop: 10 }}
-        />
-      ) : null}
-
       <Section title="Order Fulfillment">
         {picked || (q && !canSubmit) ? (
           // Chosen: just the selected method as text.
@@ -394,12 +399,13 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
         <PrimaryButton title={visit ? 'Open Shop Visit' : 'Open Pickup'} icon={visit ? Store : Truck} onPress={manage} disabled={!orderId} style={{ marginTop: 16 }} />
       ) : (
         <>
+          {/* One submission: the quote amount and the fulfilment method go together in one request. */}
           <PrimaryButton
-            title="Submit Fulfillment"
+            title={sentOpen ? 'Update Quotation' : 'Submit Quotation'}
             icon={Send}
-            onPress={() => submit('fulfil')}
-            loading={busy === 'fulfil'}
-            disabled={!canSubmit || !!busy || (sentOpen && !edited) || !picked}
+            onPress={() => submit('quote')}
+            loading={busy === 'quote'}
+            disabled={!canSubmit || !!busy || (sentOpen && !edited) || !(Number(amount) > 0) || !fulfil}
             style={{ marginTop: 16 }}
           />
           {sentOpen ? (
@@ -413,5 +419,78 @@ export default function BuyLeadDetailScreen({ navigation, route }) {
       {loadError && !blocked ? <ErrorBox message={loadError.message || 'Could not load your quote.'} onRetry={() => { setLoading(true); load(); }} style={{ marginTop: 16 }} /> : null}
       {error ? <ErrorBox message={error.message || 'Could not send the quote.'} style={{ marginTop: 16 }} /> : null}
     </SellScreen>
+  );
+}
+
+// "Device Condition Summary" — everything the customer submitted, collapsed by default, in the
+// Customer "Complete Order" row style (icon · label : value, dividers).
+function SummaryRow({ Icon, label, value, last }) {
+  if (value == null || value === '') return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: last ? 0 : 1, borderBottomColor: '#F1F2F4' }}>
+      <Icon size={17} color={C.teal} />
+      <Text numberOfLines={2} style={{ width: '42%', marginLeft: 9, fontSize: rf(12.5), color: C.muted }}>{label}</Text>
+      <Text style={{ fontSize: rf(12.5), color: C.muted, marginHorizontal: 6 }}>:</Text>
+      <Text style={{ flex: 1, fontSize: rf(12.5), fontWeight: '700', color: C.text }}>{value}</Text>
+    </View>
+  );
+}
+
+const isNo = (a) => /^no\b/i.test(String(a || '').trim());
+
+function ConditionSummaryCard({ device, fallback, listing }) {
+  const [open, setOpen] = useState(false);
+  const d = device || {};
+  const conditions = d.conditions?.length ? d.conditions : (fallback?.conditions || []).map((c) => ({ group: c.group, option: c.option }));
+  const screening = d.screening?.length ? d.screening : (fallback?.screening || []);
+  const issues = (d.issues?.length ? d.issues : (fallback?.issues || [])).map((i) => human(i));
+  const accessories = d.accessories?.length ? d.accessories : (fallback?.accessories || []);
+  const warranty = WARRANTY.find((w) => w.id === d.warrantyCode)?.label || (d.warrantyCode ? human(d.warrantyCode) : fallback?.warranty);
+  const rows = [
+    { Icon: Smartphone, label: 'Brand', value: d.brandName },
+    { Icon: Smartphone, label: 'Model', value: d.modelName || listing?.productName },
+    { Icon: Hash, label: 'Model Number', value: d.modelNumber },
+    { Icon: Cpu, label: 'RAM', value: d.ramLabel },
+    { Icon: Database, label: 'Storage', value: d.storageLabel },
+    { Icon: Palette, label: 'Colour', value: d.color },
+    { Icon: Barcode, label: 'IMEI', value: d.imei },
+    { Icon: ShieldCheck, label: 'Warranty', value: warranty },
+    { Icon: Package, label: 'Accessories', value: accessories.join(', ') || null },
+    ...conditions.map((c) => ({ Icon: groupIcon({ name: c.group }), label: c.group, value: c.option })),
+    { Icon: Wrench, label: 'Functional Issues', value: issues.length ? issues.join(', ') : 'None reported' },
+    { Icon: MessageSquareText, label: 'Remarks', value: d.remarks },
+  ].filter((r) => r.value);
+  const count = rows.length + screening.length;
+  if (!count) return null;
+  const Chev = open ? ChevronUp : ChevronDown;
+  return (
+    <Section title="Device Condition Summary">
+      <Card>
+        <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+          style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <ClipboardList size={18} color={C.teal} />
+          <Text style={{ flex: 1, marginLeft: 8, fontSize: rf(13.5), fontWeight: '800', color: C.text }}>{open ? 'Hide details' : `Show all ${count} details`}</Text>
+          <Chev size={18} color={C.teal} />
+        </Pressable>
+        {open ? (
+          <View style={{ marginTop: 6, borderTopWidth: 1, borderTopColor: '#F1F2F4' }}>
+            {rows.map((r, i) => <SummaryRow key={`${r.label}-${i}`} {...r} last={i === rows.length - 1 && !screening.length} />)}
+            {screening.length ? (
+              <View style={{ paddingTop: 10 }}>
+                <Text style={{ fontSize: rf(13), fontWeight: '800', color: C.text, marginBottom: 4 }}>{`Screening Questions  ${screening.length} / ${screening.length}`}</Text>
+                {screening.map((q, i) => (
+                  <View key={`${q.question}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
+                    <View style={{ height: 20, width: 20, borderRadius: 10, backgroundColor: isNo(q.answer) ? C.red : C.teal, alignItems: 'center', justifyContent: 'center' }}>
+                      {isNo(q.answer) ? <X size={12} color="#FFFFFF" strokeWidth={3} /> : <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                    </View>
+                    <Text style={{ flex: 1, marginLeft: 10, fontSize: rf(12.5), color: C.text }}>{[q.answer, q.question].filter(Boolean).join(', ')}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
+    </Section>
   );
 }

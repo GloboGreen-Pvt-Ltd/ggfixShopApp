@@ -123,11 +123,19 @@ export default function BookingThankYouScreen({ navigation, route }) {
   const [assignedMap, setAssignedMap] = useState(null); // ticketId → tech, survives popup close
   const [assignOpen, setAssignOpen] = useState(false); // Assign Technician popup
   const [qrTicketId, setQrTicketId] = useState(null); // Print QR Label popup
+  // Technician assignment is mandatory: Done / Back stay blocked until every
+  // booked ticket has one. The only exit without it is a shop with no
+  // assignable technician at all (otherwise the screen would be a dead end).
+  const [noTechs, setNoTechs] = useState(false);
+  const allAssigned = bookedTickets.length > 0 && bookedTickets.every(({ ticket }) => assignedMap?.[ticket.id] || ticket.assignedTechnicianId);
+  const firstAssigned = assignedTech || Object.values(assignedMap || {})[0] || null;
+  const assignedName = firstAssigned?.name || firstAssigned?.fullName || bookedTickets[0]?.ticket?.assignedTechnicianName || '';
 
   // Assign — scrolls up to the inline Assign Technician section (Assign All /
   // Individually / Later for a bulk booking, one picker for a single device).
   const scrollRef = useRef(null);
   const assignTechnician = () => {
+    if (allAssigned) return; // assigned once here; reassignment stays in Booking Details
     if (!bookedTickets.length) {
       notify('Not available', 'This booking has no ticket to assign yet.');
       return;
@@ -178,11 +186,16 @@ export default function BookingThankYouScreen({ navigation, route }) {
   // back here. popTo returns to the existing tabs and drops the finished
   // booking stack (wizard + this screen) from the back history.
   const goHome = useCallback(() => navigation.popTo('OwnerTabs', { screen: 'Home' }), [navigation]);
+  const finish = useCallback(() => {
+    if (allAssigned || noTechs) { goHome(); return; }
+    notify('Assign a technician', 'Assign a technician to this booking before you finish.');
+    setAssignOpen(true);
+  }, [allAssigned, noTechs, goHome]);
   useEffect(() => { navigation.setOptions({ gestureEnabled: false }); }, [navigation]);
   useFocusEffect(useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { goHome(); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { finish(); return true; });
     return () => sub.remove();
-  }, [goHome]));
+  }, [finish]));
 
   const r = useResponsive();
   const insets = useSafeAreaInsets();
@@ -228,22 +241,28 @@ export default function BookingThankYouScreen({ navigation, route }) {
             <View className="flex-1">
               <Text className="font-extrabold" style={{ fontSize: 13, color: PRIMARY }}>Booking confirmed!</Text>
               <Text style={{ fontSize: 11, color: TEXT_SECONDARY, marginTop: 1 }} numberOfLines={2}>
-                Your request is ready for technician assignment.
+                {allAssigned ? 'Technician assigned. You can finish the booking.' : 'Assign a technician to finish this booking.'}
               </Text>
             </View>
           </View>
 
           <View className="flex-row" style={{ marginHorizontal: -4, marginTop: rs(12) }}>
-            <ActionTile icon="person-add-outline" label="Assign" color={PRIMARY} tint={MINT} onPress={assignTechnician} />
+            {allAssigned ? (
+              <ActionTile icon="checkmark-circle" label={assignedName ? `Assigned · ${assignedName}` : 'Assigned'} color={PRIMARY} tint={MINT} onPress={null} disabled done />
+            ) : (
+              <ActionTile icon="person-add-outline" label="Assign" color={PRIMARY} tint={MINT} onPress={assignTechnician} />
+            )}
             <ActionTile icon="chatbubble-ellipses-outline" label="SMS" color="#2563EB" tint="#E4EEFF" onPress={shareSms} />
             <ActionTile icon="barcode-outline" label="QR Print" color="#B45309" tint="#FFF0D2" onPress={printBarcode} />
           </View>
           <Pressable
-            onPress={goHome}
+            onPress={finish}
+            disabled={!allAssigned && !noTechs}
             accessibilityRole="button"
             accessibilityLabel="Done"
+            accessibilityState={{ disabled: !allAssigned && !noTechs }}
             className="items-center justify-center active:opacity-80"
-            style={{ marginTop: rs(10), height: rs(44), borderRadius: 12, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: '#FFFFFF' }}
+            style={{ marginTop: rs(10), height: rs(44), borderRadius: 12, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: '#FFFFFF', opacity: !allAssigned && !noTechs ? 0.45 : 1 }}
           >
             <Text style={{ fontSize: 14, fontWeight: '800', color: ACCENT }}>Done</Text>
           </Pressable>
@@ -255,7 +274,7 @@ export default function BookingThankYouScreen({ navigation, route }) {
         <Pressable onPress={() => setAssignOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: rs(16) }}>
           <Pressable onPress={() => {}} style={{ backgroundColor: '#FFFFFF', borderRadius: 20, paddingVertical: rs(8), maxHeight: '85%', width: '100%', maxWidth: 520, alignSelf: 'center' }}>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-            <TechnicianAssignPanel items={bookedTickets} direct={bookedTickets.length === 1} assignedTo={assignedTech} assignedMap={assignedMap} onAssigned={(t, map) => { setAssignedTech(t); setAssignedMap(map); setAssignOpen(false); notify('Technician assigned', `Assigned to ${t?.name || t?.fullName || 'technician'}.`); }} onClose={() => setAssignOpen(false)} />
+            <TechnicianAssignPanel items={bookedTickets} direct={bookedTickets.length === 1} assignedTo={assignedTech} assignedMap={assignedMap} allowLater={false} onTechsLoaded={(n) => setNoTechs(n === 0)} onAssigned={(t, map) => { setAssignedTech(t); setAssignedMap(map); setAssignOpen(false); notify('Technician assigned', `Assigned to ${t?.name || t?.fullName || 'technician'}.`); }} onClose={() => setAssignOpen(false)} />
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -273,7 +292,7 @@ export default function BookingThankYouScreen({ navigation, route }) {
 }
 
 /** One of the booking actions: tinted icon circle over a short label. */
-function ActionTile({ icon, label, color, tint, onPress, busy = false, disabled = false }) {
+function ActionTile({ icon, label, color, tint, onPress, busy = false, disabled = false, done = false }) {
   return (
     <Pressable
       onPress={onPress}
@@ -283,7 +302,7 @@ function ActionTile({ icon, label, color, tint, onPress, busy = false, disabled 
       className="flex-1 items-center active:opacity-80"
       style={{
         marginHorizontal: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14,
-        backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F3F4F6', opacity: disabled && !busy ? 0.5 : 1,
+        backgroundColor: done ? MINT : '#FFFFFF', borderWidth: 1, borderColor: done ? PRIMARY : '#F3F4F6', opacity: disabled && !busy && !done ? 0.5 : 1,
         shadowColor: '#111111', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1,
       }}
     >

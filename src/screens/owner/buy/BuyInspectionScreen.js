@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { launchCamera } from '../../../components/InAppCamera';
@@ -105,13 +105,31 @@ export default function BuyInspectionScreen({ navigation, route }) {
   const master = useConditionMaster(MASTER_API, null, flow);
   const customer = useMemo(() => { const c = normalizeCondition(o?.customerAnswers, issueNameMap(master.issues)); return hasConditionData(c) ? c : null; }, [o?.customerAnswers, master.issues]);
   const custGroups = useMemo(() => new Set((customer?.conditions || []).map((c) => norm(c.group))), [customer]);
-  const questions = useMemo(() => uniqBy(master.questions, (q) => q.question), [master.questions]);
+  // Only this device's category: the category the customer's answered questions / groups belong to;
+  // rows without a category are shared. Unknown category → the shared rows only (never laptop / tablet ones).
+  const catId = useMemo(() => {
+    const qs = new Set((customer?.screening || []).map((q) => norm(q.question)));
+    const hit = master.questions.find((q) => q.deviceCategoryId && qs.has(norm(q.question)))
+      || master.groups.find((g) => g.deviceCategoryId && custGroups.has(norm(g.name)));
+    return hit?.deviceCategoryId || null;
+  }, [customer, custGroups, master.questions, master.groups]);
+  const inCategory = useCallback((list) => {
+    const shared = list.filter((x) => !x?.deviceCategoryId);
+    if (catId) return list.filter((x) => !x?.deviceCategoryId || String(x.deviceCategoryId) === String(catId));
+    return shared.length ? shared : list;
+  }, [catId]);
+  const questions = useMemo(() => {
+    const all = uniqBy(master.questions, (q) => q.question);
+    const asked = new Set((customer?.screening || []).map((q) => norm(q.question)));
+    const same = all.filter((q) => asked.has(norm(q.question)));
+    return same.length ? same : inCategory(all);
+  }, [master.questions, customer, inCategory]);
   const groups = useMemo(() => {
     const all = uniqBy(master.groups, (g) => g.name || g.code);
     const mine = all.filter((g) => custGroups.has(norm(g.name)));
-    return mine.length ? mine : all;
-  }, [master.groups, custGroups]);
-  const issues = useMemo(() => uniqBy(master.issues, (it) => it.name), [master.issues]);
+    return mine.length ? mine : inCategory(all);
+  }, [master.groups, custGroups, inCategory]);
+  const issues = useMemo(() => inCategory(uniqBy(master.issues, (it) => it.name)), [master.issues, inCategory]);
   const cmp = useMemo(() => compareMaps(customer), [customer]);
   const [answers, setAnswers] = useState({});
   const [selected, setSelected] = useState({});
@@ -156,12 +174,8 @@ export default function BuyInspectionScreen({ navigation, route }) {
 
   const idValue = v.imei || v.serial;
   const rows = [
-    { key: 'condition', label: 'Physical Condition', value: v.condition || 'tap to choose', done: !!v.condition },
-    { key: 'display', label: 'Display', value: v.display == null ? 'tap to check' : v.display ? 'No Damage' : 'Damaged', done: v.display != null },
-    { key: 'battery', label: 'Battery Health', value: v.batteryDone ? (v.battery ? `${v.battery}%` : 'Not shown') : null, done: !!v.batteryDone },
     { key: 'imei', label: 'IMEI Verification', value: idValue ? `${idValue}${v.modelOk === false ? ', model differs' : ''}` : null, done: !!idValue && v.modelOk != null, action: idValue ? 'Verified' : 'Verify' },
-    { key: 'accessories', label: 'Accessories', value: v.accessoriesDone ? (v.accessories.join(', ') || 'None') : 'Charger, Box, etc.', done: !!v.accessoriesDone },
-    { key: 'notes', label: 'Damage / Issues', value: v.notesDone ? (v.notes.trim() ? v.notes.trim().slice(0, 40) : 'None') : 'if any', done: !!v.notesDone },
+    { key: 'notes', label: 'Remarks', value: v.notes?.trim() ? v.notes.trim().slice(0, 40) : 'optional', done: true },
   ];
 
   const SHEETS = {
@@ -195,6 +209,23 @@ export default function BuyInspectionScreen({ navigation, route }) {
   };
   const cur = sheet ? SHEETS[sheet] : null;
 
+  // Overall grade + display check for the server's inspection record, from the verified condition cards.
+  const CLEAN = /^(no\b|good|working|flawless)|no (damage|defect|spot)/i;
+  const SEVERE = /broken|crack|dead|not working|bend|bent/i;
+  const derivedCondition = () => {
+    const picks = groups.map((g) => selected[g.id]?.label || '');
+    if (picks.some((l) => SEVERE.test(l))) return 'Poor';
+    const bad = picks.filter((l) => l && !CLEAN.test(l)).length + picked.length;
+    return bad === 0 ? 'Excellent' : bad === 1 ? 'Good' : bad <= 3 ? 'Fair' : 'Poor';
+  };
+  const displayOk = () => {
+    const g = groups.find((x) => /screen|display/i.test(`${x.name || ''} ${x.code || ''}`));
+    return g ? CLEAN.test(selected[g.id]?.label || '') : true;
+  };
+  const scanImei = () => navigation.navigate('ScanImei', {
+    onScan: (code) => set({ imei: String(code || '').replace(/\D/g, '').slice(0, 15), serial: '', modelOk: v.modelOk ?? true }),
+  });
+
   const save = () => run('save', async () => {
     const unanswered = questions.find((q) => !answers[q.id]);
     if (unanswered) throw new Error(`Answer “${unanswered.question}”.`);
@@ -210,8 +241,8 @@ export default function BuyInspectionScreen({ navigation, route }) {
       imei: v.imei || null,
       serial: v.imei ? null : v.serial || null,
       modelVerified: v.modelOk,
-      condition: v.condition,
-      checks: { display: v.display },
+      condition: derivedCondition(),
+      checks: { display: displayOk() },
       batteryHealth: v.battery ? Number(v.battery) : null,
       accessories: v.accessories || [],
       photos: done,
@@ -248,10 +279,11 @@ export default function BuyInspectionScreen({ navigation, route }) {
             </View>
           )}
 
-          <Section title="Inspection Checklist">
+          <Section title="IMEI Verification & Remarks">
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12 }}>
               {rows.map(({ key, ...r }, i) => <Row key={key} {...r} onPress={() => setSheet(key)} last={i === rows.length - 1} />)}
             </View>
+            <PrimaryButton title="Scan IMEI" icon={Camera} variant="outline" small style={{ marginTop: 10 }} onPress={scanImei} />
           </Section>
 
           <Section title="Device Photos" sub={`${photos.filter((x) => x.status === 'done').length} of 2–${MAX_PHOTOS}`}>

@@ -25,14 +25,12 @@ const ACCENT = '#035C6C';
 // stays ~70pt tall instead of growing with the card width.
 const TILE_PAD = 8;
 
-// Columns follow the live width: 4 on small phones, 5 from 400pt, and more on
-// tablets — monotonic, so the grid never drops a column as the screen widens.
+// Columns follow the live width: 3 on phones (wide tiles → large logos, same as
+// the Customer app), 5 on tablets, 6 on large tablets — monotonic.
 function brandColumns(width) {
-  if (width >= 1000) return 8;
-  if (width >= 840) return 7;
-  if (width >= 600) return 6;
-  if (width >= 400) return 5;
-  return 4;
+  if (width >= 1000) return 6;
+  if (width >= 600) return 5;
+  return 3;
 }
 
 // Fallback colours for a brand with no logo, picked by hashing its name.
@@ -45,6 +43,19 @@ const BRAND_PALETTES = [
   { bg: 'bg-[#F3F4F6]', text: 'text-[#111111]' },
   { bg: 'bg-[#035C6C]', text: 'text-white' },
 ];
+// One text style for every brand name (grid, "Other" tile, search list), set as
+// a value so a long or oddly-cased name never renders in a different style.
+const BRAND_NAME_STYLE = { fontSize: 12, fontWeight: '500', lineHeight: 16, color: '#111111', letterSpacing: 0 };
+
+// Repair booking lists the most-booked brands first, in this order, then the
+// rest in catalogue order. Matched on letters only ("One Plus" = "OnePlus").
+const POPULAR_BRANDS = ['apple', 'samsung', 'xiaomi', 'oneplus', 'oppo', 'vivo', 'realme'];
+const brandKey = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function popularFirst(list) {
+  const rank = (b) => { const i = POPULAR_BRANDS.indexOf(brandKey(b.name)); return i < 0 ? POPULAR_BRANDS.length : i; };
+  return list.map((b, i) => [b, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([b]) => b);
+}
+
 function paletteFor(name) {
   let h = 0;
   for (let i = 0; i < (name || '').length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
@@ -77,7 +88,7 @@ export default function SelectBrandScreen({ navigation, route }) {
     (screenWidth - PICKER_PAD * 2 - PICKER_GAP * (numColumns - 1)) / numColumns,
   );
   const logoW = Math.max(28, cardWidth - TILE_PAD * 2);
-  const logoH = screenWidth >= 600 ? 40 : 36;
+  const logoH = 84; // brand logo image area (was 36 / 40)
   // Square logo box the tiles below are drawn with.
   const logoBox = Math.min(logoW, logoH);
 
@@ -89,13 +100,15 @@ export default function SelectBrandScreen({ navigation, route }) {
   }, [categoryId]);
 
   const gridBrands = useMemo(() => {
+    // Popular-first applies to repair booking only; Sell/other flows keep catalogue order.
+    const ordered = flow === 'BOOKING' ? popularFirst(brands) : brands;
     if (isEditing && currentBrandId) {
-      const current = brands.find((b) => b.id === currentBrandId);
-      const rest = brands.filter((b) => b.id !== currentBrandId);
-      return current ? [current, ...rest] : brands;
+      const current = ordered.find((b) => b.id === currentBrandId);
+      const rest = ordered.filter((b) => b.id !== currentBrandId);
+      return current ? [current, ...rest] : ordered;
     }
-    return brands;
-  }, [brands, isEditing, currentBrandId]);
+    return ordered;
+  }, [brands, flow, isEditing, currentBrandId]);
 
   const searchResults = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -202,7 +215,7 @@ export default function SelectBrandScreen({ navigation, route }) {
                       </View>
                     )}
                   </View>
-                  <Text className="flex-1 text-[13px] text-text" numberOfLines={1}>{b.name}</Text>
+                  <Text style={[BRAND_NAME_STYLE, { flex: 1 }]} numberOfLines={1}>{b.name}</Text>
                 </Pressable>
               );
             })
@@ -293,9 +306,8 @@ export default function SelectBrandScreen({ navigation, route }) {
                       )}
                     </View>
                     <Text
-                      className="text-[12px] font-medium text-text"
                       numberOfLines={1}
-                      style={{ textAlign: 'center', width: '100%' }}
+                      style={[BRAND_NAME_STYLE, { textAlign: 'center', width: '100%' }]}
                     >
                       {b.name}
                     </Text>
@@ -319,7 +331,7 @@ export default function SelectBrandScreen({ navigation, route }) {
                   className="rounded-2xl active:opacity-80"
                   style={{
                     width: cardWidth,
-                    padding: 6,
+                    padding: 9,
                     alignItems: 'center',
                     borderWidth: 1,
                     borderStyle: 'dashed',
@@ -328,14 +340,13 @@ export default function SelectBrandScreen({ navigation, route }) {
                 >
                   <View
                     className="rounded-lg items-center justify-center"
-                    style={{ height: logoBox, width: logoBox, marginBottom: 4, backgroundColor: 'rgba(3, 92, 108,0.10)' }}
+                    style={{ height: logoBox, width: logoBox, marginBottom: 6, backgroundColor: 'rgba(3, 92, 108,0.10)' }}
                   >
                     <Plus size={Math.round(logoBox * 0.4)} color={ACCENT} />
                   </View>
                   <Text
-                    className="text-[12px] font-medium"
                     numberOfLines={1}
-                    style={{ textAlign: 'center', width: '100%', color: ACCENT }}
+                    style={[BRAND_NAME_STYLE, { textAlign: 'center', width: '100%', color: ACCENT }]}
                   >
                     Other
                   </Text>

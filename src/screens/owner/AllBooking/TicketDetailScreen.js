@@ -2524,14 +2524,14 @@ function SecurityRow({ ticket, value, onSaved, locked = false }) {
 }
 
 // `full`: long text (address) — every line shown, label + icon pinned to the top.
-function DetailRow({ icon: Icon, label, value, onEdit, full = false, labelWidth = 127 }) {
+function DetailRow({ icon: Icon, label, value, onEdit, full = false, labelWidth = 127, valueSize }) {
   return (
     <View className={`flex-row ${full ? 'items-start' : 'items-center'} py-1.5`}>
       <View className="w-7 h-7 rounded-lg items-center justify-center mr-2.5" style={{ backgroundColor: toneFor(label) }}>
         <Icon size={14} color="#FFFFFF" />
       </View>
       <Text className="text-[12px] text-text-muted" numberOfLines={2} style={{ width: labelWidth, marginRight: 6, marginTop: full ? 6 : 0 }}>{label}</Text>
-      <Text className="text-[12px] text-text font-bold flex-1" numberOfLines={full ? undefined : 2} style={full ? { marginTop: 5, lineHeight: 17 } : undefined}>{value}</Text>
+      <Text className="text-[12px] text-text font-bold flex-1" numberOfLines={full ? undefined : 2} style={[full ? { marginTop: 5, lineHeight: 17 } : null, valueSize ? { fontSize: valueSize } : null]}>{value}</Text>
       {onEdit ? (
         <TouchableOpacity onPress={onEdit} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Edit ${label}`}
           className="w-7 h-7 rounded-lg items-center justify-center ml-2" style={{ backgroundColor: '#E5F3F5' }}>
