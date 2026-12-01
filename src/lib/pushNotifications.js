@@ -161,8 +161,13 @@ function routeFor(data) {
     case 'BOOKING':
     case 'TICKET_STATUS':
       return ticketId ? ['TicketDetail', { ticketId }] : ['BookingList'];
-    case 'SELL_REQUEST':
-      return ['OwnerSellRequests'];
+    case 'SELL_REQUEST': {
+      // Purchase-stage events (quote accepted, schedule, payment, cancellation, price revision) open that
+      // purchase; new requests / quote replies stay on the Sell Requests list.
+      const key = String(data?.statusKey || '').toUpperCase();
+      const purchase = /^SELL_(CONFIRMED|SCHEDULED|SCHEDULE_CHANGED|PAYOUT_|CANCELLED_BY_CUSTOMER|REVISION_|PICKUP_|PICKED_UP|DEVICE_HANDED_OVER)/.test(key);
+      return purchase && data?.sellOrderId ? ['BuyOrderDetail', { id: data.sellOrderId, kind: 'LEAD' }] : ['OwnerSellRequests'];
+    }
     case 'BUY_ORDER':
       // Customer orders on the shop's listings live on the Sell tab.
       return ['MarketplaceOrders', { initialTab: 'Sell' }];

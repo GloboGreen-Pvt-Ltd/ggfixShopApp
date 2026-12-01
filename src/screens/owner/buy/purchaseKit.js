@@ -43,7 +43,10 @@ export function purchaseRoute(status, o) {
     case 'INSPECTED': case 'REVISION_REJECTED': return 'BuyFinalPrice';
     case 'DEVICE_RECEIVED': return 'BuyInspection';
     case 'PICKUP_ASSIGNED': case 'OUT_FOR_PICKUP': case 'PICKED_UP': return 'BuyPickupTracking';
-    default: return 'BuyAssignPickup';
+    // Pickup accepted, no pickup person yet.
+    case 'SELL_CONFIRMED': case 'PICKUP_SCHEDULED': return o?.fulfilment === 'SHOP_VISIT' ? 'BuyScheduleVisit' : 'BuyAssignPickup';
+    // Unknown / new status: safe read-only details (refreshable), never the assignment page.
+    default: return 'BuyOrderDetail';
   }
 }
 

@@ -33,6 +33,8 @@ export function orderPill(status) {
   const b = orderBucket(s);
   if (b === 'NEW') return { label: 'New', fg: C.amber, bg: C.amberBg };
   if (b === 'COMPLETED') return { label: 'Completed', fg: C.green, bg: C.greenBg };
+  // Pickup collected: the customer's sale is complete; the device is still on its way to the shop.
+  if (s === 'PICKED_UP') return { label: 'Purchase Completed · Handover Pending', fg: C.teal, bg: C.mint };
   return { label: s ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ') : 'In progress', fg: C.teal, bg: C.mint };
 }
 
