@@ -112,9 +112,9 @@ export function Stepper({ step, total = 4, labels }) {
           return (
             <View key={label} style={{ flex: 1, alignItems: 'center' }}>
               <View style={{ height: 24, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>
-                {i > 0 ? <View style={{ position: 'absolute', left: 0, right: '50%', height: 2, backgroundColor: on ? C.green : C.border }} /> : null}
-                {i < labels.length - 1 ? <View style={{ position: 'absolute', left: '50%', right: 0, height: 2, backgroundColor: n < step ? C.green : C.border }} /> : null}
-                <View style={{ height: 24, width: 24, borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.green : '#C9CED6', backgroundColor: on ? C.green : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                {i > 0 ? <View style={{ position: 'absolute', left: 0, right: '50%', height: 2, backgroundColor: on ? C.teal : C.border }} /> : null}
+                {i < labels.length - 1 ? <View style={{ position: 'absolute', left: '50%', right: 0, height: 2, backgroundColor: n < step ? C.teal : C.border }} /> : null}
+                <View style={{ height: 24, width: 24, borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.teal : '#C9CED6', backgroundColor: on ? C.teal : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: rf(11), fontWeight: '800', color: on ? '#FFFFFF' : C.muted }}>{n}</Text>
                 </View>
               </View>

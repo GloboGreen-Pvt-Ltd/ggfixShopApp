@@ -192,9 +192,9 @@ export default function SellStepPriceScreen({ navigation }) {
       title={draft.editingId ? 'Price & Save' : 'Price & Publish'}
       subtitle="Step 3 of 3 • Set price & publish"
       step={3}
-      stepLabels={['Device', 'Details', 'Price', 'Publish']}
+      stepLabels={['Device', 'Details', 'Price']}
       onBack={() => navigation.goBack()}
-      footer={fulfilmentValid ? <PrimaryButton title={publishTitle} variant="green" icon={Check} onPress={submit} loading={busy} disabled={!ready || busy} /> : null}
+      footer={fulfilmentValid ? <PrimaryButton title={publishTitle} icon={Check} onPress={submit} loading={busy} disabled={!ready || busy} /> : null}
     >
       {/* Price left · stock quantity right */}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
@@ -235,8 +235,8 @@ export default function SellStepPriceScreen({ navigation }) {
             const on = audiences.includes(k);
             return (
               <Pressable key={k} onPress={() => chooseAudience(k)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.green : C.border, backgroundColor: on ? C.greenBg : '#FFFFFF' }}>
-                <View style={{ height: 20, width: 20, borderRadius: 6, borderWidth: 2, borderColor: on ? C.green : C.border, backgroundColor: on ? C.green : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.teal : C.border, backgroundColor: on ? C.mint : '#FFFFFF' }}>
+                <View style={{ height: 20, width: 20, borderRadius: 6, borderWidth: 2, borderColor: on ? C.teal : C.border, backgroundColor: on ? C.teal : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                   {on ? <Check size={13} color="#FFFFFF" strokeWidth={3} /> : null}
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>

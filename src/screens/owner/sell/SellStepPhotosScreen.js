@@ -6,8 +6,8 @@ import { uploadMedia } from '../../../api/masterData';
 import { notify } from '../../../components/confirm';
 import SafeModal, { ModalInsets } from '../../../components/SafeModal';
 import { rf } from '../../../utils/responsive';
-import { C, ErrorBox, FieldLabel, PrimaryButton, Section, SellScreen, CONTENT_MAX } from './kit';
-import { MAX_PHOTOS, minPhotos, useSellDraft, sellDraftStore } from './draft';
+import { C, ErrorBox, FieldLabel, PrimaryButton, Section, Segmented, SellScreen, CONTENT_MAX } from './kit';
+import { LISTING_TYPES, MAX_PHOTOS, minPhotos, useSellDraft, sellDraftStore } from './draft';
 
 // Page 5 (step 3 of 4) — photos (camera / gallery), cover, order, optional
 // video. Each file uploads as soon as it is picked; URLs live in the draft so
@@ -64,24 +64,51 @@ export function photosCheck() {
   return null;
 }
 
-/** Spare parts: their own Photos step (they skip Condition & Description). */
+const PART_CONDITIONS = [
+  { value: 'NEW', label: 'New' },
+  { value: 'USED', label: 'Used' },
+  { value: 'REFURBISHED', label: 'Refurbished' },
+];
+const PART_WARRANTY = [
+  { value: 'NONE', label: 'No Warranty' },
+  { value: 'SHOP', label: 'Shop Warranty' },
+  { value: 'MANUFACTURER', label: 'Manufacturer' },
+];
+
+/** Spare parts: Step 2 — condition type, warranty and photos (no device inspection questions). */
 export default function SellStepPhotosScreen({ navigation }) {
   const { draft, ready } = useSellDraft();
   const uploading = (draft.media.photos || []).some((ph) => ph.status === 'uploading') || draft.media.video?.status === 'uploading';
   const [err, setErr] = useState(null);
+  const isPart = draft.listingType === LISTING_TYPES.SPARE_PART;
+  const p = draft.product || {};
+  const c = draft.condition || {};
   const next = () => {
+    if (isPart && !p.itemCondition) { setErr('Select the condition type'); notify('Condition', 'Select the condition type'); return; }
     const e = photosCheck();
     if (e) { setErr(e); notify('Photos', e); return; }
     navigation.navigate('SellStepPrice');
   };
   return (
     <SellScreen
-      title={`Add Photos (${minPhotos(draft.listingType)} – ${MAX_PHOTOS})`}
+      title={isPart ? 'Condition & Photos' : `Add Photos (${minPhotos(draft.listingType)} – ${MAX_PHOTOS})`}
+      subtitle={isPart ? 'Step 2 of 3 • Condition, warranty & photos' : undefined}
       step={2}
-      stepLabels={['Device', 'Details', 'Price', 'Publish']}
+      stepLabels={['Device', 'Details', 'Price']}
       onBack={() => navigation.goBack()}
-      footer={<PrimaryButton title="Next" variant="green" iconRight={ArrowRight} onPress={next} disabled={!ready || uploading} loading={uploading} />}
+      footer={<PrimaryButton title="Next" iconRight={ArrowRight} onPress={next} disabled={!ready || uploading} loading={uploading} />}
     >
+      {isPart ? (
+        <View style={{ marginBottom: 6 }}>
+          <FieldLabel label="Condition Type" required />
+          <Segmented options={PART_CONDITIONS} value={p.itemCondition} onChange={(v) => { sellDraftStore.patch('product', { itemCondition: v }); setErr(null); }} />
+          <View style={{ marginTop: 14 }}>
+            <FieldLabel label="Warranty" />
+            <Segmented options={PART_WARRANTY} value={c.warrantyType || 'NONE'} onChange={(v) => sellDraftStore.patch('condition', { warrantyType: v })} />
+          </View>
+          <View style={{ marginTop: 14 }}><FieldLabel label={`Photos (${minPhotos(draft.listingType)} – ${MAX_PHOTOS})`} required /></View>
+        </View>
+      ) : null}
       <SellPhotosSection />
       {err ? <ErrorBox message={err} /> : null}
     </SellScreen>

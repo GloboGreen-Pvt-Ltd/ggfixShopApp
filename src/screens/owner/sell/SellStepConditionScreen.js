@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { ArrowRight, Check, CircleCheck, CircleHelp, Power } from 'lucide-react-native';
 import { getConditionGroups, getConditionOptions, getFunctionalIssues, getScreeningQuestions } from '../../../api/masterData';
-import { FALLBACK_GROUPS, optKey, sortGroups } from '../../shared/sell/SellScreenConditionScreen';
-import { screeningFallback } from '../../shared/sell/SellScreeningScreen';
+import {
+  ConditionGroupsSection, FunctionalIssuesSection, ScreeningSection, applyPick, categoryKey, optionIdOf,
+  seedAnswers, seedConditions, useConditionMaster,
+} from '../../../components/deviceCondition';
 import { rf } from '../../../utils/responsive';
 import { C, CONTENT_MAX, FieldLabel, PickerModal, PrimaryButton, Section, Segmented, SelectField, SellScreen, TextField, reportErrors } from './kit';
 import { LISTING_TYPES, useSellDraft, sellDraftStore } from './draft';
-import ConditionArt, { artFor, conditionArtFor } from './conditionArt';
+import ConditionArt, { artFor } from './conditionArt';
 import { SellPhotosSection, photosCheck } from './SellStepPhotosScreen';
 import { notify } from '../../../components/confirm';
 
@@ -116,7 +118,6 @@ export default function SellStepConditionScreen({ navigation }) {
   const isAccessory = type === LISTING_TYPES.ACCESSORY;
   const set = (values) => sellDraftStore.patch('condition', values);
 
-  const [issues, setIssues] = useState([]);
   // Card grid: 3 per row on phones, 4 on large phones / small tablets, 6 on tablets.
   const { width: winW } = useWindowDimensions();
   const gridW = Math.min(winW, CONTENT_MAX) - 32;
@@ -126,61 +127,32 @@ export default function SellStepConditionScreen({ navigation }) {
   const product = draft.product;
   const setProduct = (values) => sellDraftStore.patch('product', values);
   const [warrantyOpen, setWarrantyOpen] = useState(false);
-  const [openPick, setOpenPick] = useState({}); // physical groups reopened with Change
   const [errors, setErrors] = useState({});
 
-  // Defect list from master data (per category). Empty → the section hides.
-  useEffect(() => {
-    if (!ready || !isDevice) return undefined;
-    let alive = true;
-    getFunctionalIssues(draft.product.categoryId)
-      .then((rows) => { if (alive) setIssues((rows || []).filter((r) => r?.name && r.isActive !== false).map((r) => r.name)); })
-      .catch(() => { if (alive) setIssues([]); });
-    return () => { alive = false; };
-  }, [ready, isDevice, draft.product.categoryId]);
-
-  // Old Partner app mobile condition questions (same APIs and fallbacks as
-  // SellScreening / SellScreenCondition): screening questions per flow
-  // (WORKING / DEAD) and physical-condition groups for the category.
+  // Same master data, question IDs and category-specific sets as Customer Sell / Partner Buy
+  // inspection / Employee pickup inspection (shared deviceCondition module).
   const flow = c.working === 'DEAD' ? 'DEAD' : 'WORKING';
-  const [questions, setQuestions] = useState([]);
-  const [groups, setGroups] = useState([]);
-  useEffect(() => {
-    if (!ready || !isDevice) return undefined;
-    let alive = true;
-    getScreeningQuestions(flow, draft.product.categoryId)
-      .then((list) => { if (alive) setQuestions(list?.length ? list : screeningFallback(flow)); })
-      .catch(() => { if (alive) setQuestions(screeningFallback(flow)); });
-    return () => { alive = false; };
-  }, [ready, isDevice, flow, draft.product.categoryId]);
-  useEffect(() => {
-    if (!ready || !isDevice) return undefined;
-    let alive = true;
-    (async () => {
-      let list = [];
-      try { list = await getConditionGroups(draft.product.categoryId); } catch (_) {}
-      const sorted = sortGroups(list?.length ? list : FALLBACK_GROUPS);
-      const withOpts = await Promise.all(sorted.map(async (g) => {
-        const remote = list?.length ? await getConditionOptions(g.id).catch(() => []) : [];
-        const raw = remote?.length ? remote : (g.options || []).map((o, i) => ({ id: `${g.id}-${i}`, label: o }));
-        const seen = new Set();
-        return { ...g, opts: raw.filter((o) => o?.label && !seen.has(o.label) && seen.add(o.label)) };
-      }));
-      if (alive) setGroups(withOpts);
-    })();
-    return () => { alive = false; };
-  }, [ready, isDevice, draft.product.categoryId]);
-  // Saved answers are matched by question id, then by question text (as before).
-  const answerFor = (q) => (c.screeningAnswers || []).find((a) => a.questionId === q.id
-    || (a.question && q.question && a.question.trim().toLowerCase() === q.question.trim().toLowerCase()))?.answer;
-  const setAnswer = (q, answer) => set({
-    screeningAnswers: [...(c.screeningAnswers || []).filter((a) => a.questionId !== q.id && a.question !== q.question), { questionId: q.id, answer, question: q.question }],
-  });
-  const pickFor = (g) => (c.conditions || []).find((x) => (x.groupCode && g.code && x.groupCode.toUpperCase() === g.code.toUpperCase())
-    || (x.groupName && g.name && x.groupName.trim().toLowerCase() === g.name.trim().toLowerCase()));
-  const setPick = (g, o) => set({
-    conditions: [...(c.conditions || []).filter((x) => x !== pickFor(g)), { groupCode: g.code, groupName: g.name, optionId: o.id, optionLabel: o.label }],
-  });
+  const master = useConditionMaster(
+    { getScreeningQuestions, getConditionGroups, getConditionOptions, getFunctionalIssues },
+    ready && isDevice ? draft.product.categoryId : null, flow, categoryKey(product),
+  );
+  const questions = isDevice ? master.questions : [];
+  const groups = isDevice ? master.groups : [];
+  const issueRows = isDevice ? master.issues : [];
+  const issues = issueRows.map((it) => it.name);
+  // Draft keeps its stored shape ([{questionId, question, answer}], [{groupCode, groupName, optionId, optionLabel}], [names]).
+  const answers = seedAnswers(questions, c.screeningAnswers || []);
+  const selected = seedConditions(groups, master.optsByGroup, c.conditions || []);
+  const answerFor = (q) => answers[q.id];
+  const setAnswer = (qid, opt) => {
+    const q = questions.find((x) => x.id === qid);
+    const next = { ...answers, [qid]: answers[qid] === opt ? undefined : opt };
+    set({ screeningAnswers: questions.filter((x) => next[x.id]).map((x) => ({ questionId: x.id, answer: next[x.id], question: x.question })) });
+    if (q) setErrors((e) => ({ ...e, screening: null }));
+  };
+  const toConditions = (sel) => Object.values(sel).map((v) => ({ groupCode: v.groupCode, groupName: v.groupName, optionId: optionIdOf(v), optionLabel: v.label }));
+  const setPick = (g, o) => { set({ conditions: toConditions(applyPick(selected, g, o)) }); setErrors((e) => ({ ...e, physical: null })); };
+  const pickedIssueIds = issueRows.filter((it) => (c.issues || []).includes(it.name)).map((it) => it.id);
 
   const toggleIn = (key, value) => set({ [key]: c[key].includes(value) ? c[key].filter((x) => x !== value) : [...c[key], value] });
   const limit = DESC_LIMIT[c.descriptionMode] || 500;
@@ -212,7 +184,7 @@ export default function SellStepConditionScreen({ navigation }) {
       e.issues = 'Tell buyers what is not working';
     }
     if (isDevice && !deadFlow && questions.some((q) => !answerFor(q))) e.screening = 'Answer every device check question';
-    if (isDevice && !deadFlow && groups.some((g) => !pickFor(g))) e.physical = 'Pick the condition for every part';
+    if (isDevice && !deadFlow && groups.some((g) => !selected[g.id])) e.physical = 'Pick the condition for every part';
     if (c.warrantyType !== 'NONE') {
       const d = parseDate(c.warrantyValidTill);
       if (!d) e.warranty = 'Enter the warranty end date, e.g. 12/10/2026';
@@ -228,7 +200,7 @@ export default function SellStepConditionScreen({ navigation }) {
     if (isDevice) {
       set({
         screeningAnswers: deadFlow ? [] : questions.filter((q) => answerFor(q)).map((q) => ({ questionId: q.id, answer: answerFor(q), question: q.question })),
-        conditions: deadFlow ? [] : groups.map((g) => pickFor(g)).filter(Boolean),
+        conditions: deadFlow ? [] : toConditions(selected),
         ...(deadFlow ? { issues: [], missingParts: '' } : null),
       });
     }
@@ -249,7 +221,7 @@ export default function SellStepConditionScreen({ navigation }) {
       title="Condition & Description"
       subtitle="Step 2 of 3 • Condition, info & photos"
       step={2}
-      stepLabels={['Device', 'Details', 'Price', 'Publish']}
+      stepLabels={['Device', 'Details', 'Price']}
       onBack={() => navigation.goBack()}
       footer={<PrimaryButton title="Next" iconRight={ArrowRight} onPress={next} disabled={!ready} />}
     >
@@ -315,88 +287,24 @@ export default function SellStepConditionScreen({ navigation }) {
       </View>
       ) : null}
 
-      {isDevice && !deadFlow && questions.length ? (
-        <Section title="Quick Device Check" sub="Answer each question about the device's current condition">
-          {questions.map((q, i) => (
-            <View key={q.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: i < questions.length - 1 ? 1 : 0, borderBottomColor: C.border }}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={{ fontSize: rf(12.5), fontWeight: '700', color: C.text, lineHeight: rf(17) }}>{`${i + 1}. ${q.question}`}</Text>
-                {q.helperText ? <Text style={{ fontSize: rf(10.5), color: C.muted, marginTop: 1 }}>{q.helperText}</Text> : null}
-              </View>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {(q.options || ['Yes', 'No']).map((o) => {
-                  const on = answerFor(q) === o;
-                  return (
-                    <Pressable key={o} onPress={() => { setAnswer(q, on ? null : o); setErrors((x) => ({ ...x, screening: null })); }}
-                      accessibilityRole="radio" accessibilityState={{ selected: on }}
-                      style={{ minWidth: 46, paddingHorizontal: 8, height: 32, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
-                        borderColor: on ? C.teal : C.border, backgroundColor: on ? C.mint : '#FFFFFF' }}>
-                      <Text style={{ fontSize: rf(12.5), fontWeight: '800', color: on ? C.teal : C.text }} numberOfLines={1}>{o}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-          {errors.screening ? <Text style={{ fontSize: rf(11), color: C.red }}>{errors.screening}</Text> : null}
-        </Section>
-      ) : null}
-
-      {isDevice && !deadFlow && groups.length ? (
-        <Section title="Physical Condition" sub="Pick the option that best matches each part of the device">
-          {groups.map((g) => (
-            <View key={g.id} style={{ marginBottom: 10 }}>
-              {/* Picture tile per option (No Spot, Minor Spot, Scratches…). */}
-              {pickFor(g) && !openPick[g.id] ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-                  <Text style={{ flex: 1, fontSize: rf(12.5), fontWeight: '700', color: C.text }} numberOfLines={1}>{g.name}</Text>
-                  <Text style={{ flexShrink: 1, fontSize: rf(12.5), fontWeight: '800', color: C.teal }} numberOfLines={1}>{pickFor(g).optionLabel || g.opts.find((o) => o.id === pickFor(g).optionId)?.label || 'Selected'}</Text>
-                  <Pressable onPress={() => setOpenPick((s) => ({ ...s, [g.id]: true }))} accessibilityRole="button" accessibilityLabel={`Change ${g.name}`}
-                    style={{ paddingHorizontal: 14, height: 32, borderRadius: 999, borderWidth: 1, borderColor: C.teal, justifyContent: 'center' }}>
-                    <Text style={{ fontSize: rf(12), fontWeight: '800', color: C.teal }}>Change</Text>
-                  </Pressable>
-                </View>
-              ) : (
-              <>
-              <Text style={{ fontSize: rf(12.5), fontWeight: '700', color: C.text, marginBottom: 8 }}>{g.name}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                {g.opts.map((o) => {
-                  const p = pickFor(g);
-                  const on = !!p && (p.optionId === o.id || p.optionLabel === o.label);
-                  return (
-                    <ArtCard key={optKey(g, o)} label={o.label} kind={conditionArtFor(o.label)} width={cardW} on={on}
-                      onPress={() => { setPick(g, o); setOpenPick((s) => ({ ...s, [g.id]: false })); setErrors((x) => ({ ...x, physical: null })); }} />
-                  );
-                })}
-              </View>
-              </>
-              )}
-            </View>
-          ))}
-          {errors.physical ? <Text style={{ fontSize: rf(11), color: C.red }}>{errors.physical}</Text> : null}
-        </Section>
+      {isDevice && !deadFlow ? (
+        <View style={{ marginTop: 16 }}>
+          <ScreeningSection questions={questions} answers={answers} onAnswer={setAnswer} />
+          {errors.screening ? <Text style={{ fontSize: rf(11), color: C.red, marginBottom: 8 }}>{errors.screening}</Text> : null}
+          <ConditionGroupsSection groups={groups} optsByGroup={master.optsByGroup} selected={selected} onPick={setPick} device={product} />
+          {errors.physical ? <Text style={{ fontSize: rf(11), color: C.red, marginBottom: 8 }}>{errors.physical}</Text> : null}
+        </View>
       ) : null}
 
       {showDefects ? (
-        <Section
-          title={c.working === 'DEAD' ? "What's not working?" : 'Functional or Physical Problems'}
-          sub="Choose every problem the device has — buyers see these on the listing"
-        >
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-            {issues.map((name) => (
-              <ArtCard
-                key={name}
-                label={name}
-                kind={artFor(name)}
-                width={cardW}
-                danger
-                on={c.issues.includes(name)}
-                onPress={() => { toggleIn('issues', name); setErrors((e) => ({ ...e, issues: null })); }}
-              />
-            ))}
-          </View>
+        <View style={{ marginTop: 0 }}>
+          <FunctionalIssuesSection
+            issues={issueRows}
+            picked={pickedIssueIds}
+            onToggle={(id) => { const it = issueRows.find((x) => x.id === id); if (it) toggleIn('issues', it.name); setErrors((e) => ({ ...e, issues: null })); }}
+          />
           {errors.issues ? <Text style={{ fontSize: rf(11), color: C.red, marginTop: 6 }}>{errors.issues}</Text> : null}
-        </Section>
+        </View>
       ) : null}
 
       {!isAccessory ? (

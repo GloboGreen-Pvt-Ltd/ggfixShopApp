@@ -97,7 +97,7 @@ function PartStep({ navigation, draft }) {
     brandId: p.brandId || undefined,
     modelId: p.modelId || undefined,
     modelNumber: p.modelNumber || undefined,
-    renderTop: () => <PartTopFields />,
+    renderAfterCategory: () => <PartTopFields />,
     renderBottom: () => <PartBottomFields />,
     onWizardNext: (d) => {
       sellDraftStore.patch('product', {
@@ -114,9 +114,8 @@ function PartStep({ navigation, draft }) {
       if (!String(cur.partName || '').trim()) e.partName = 'Enter the part name';
       if (!String(cur.compatibleModels || '').trim()) e.compatibleModels = 'Enter the description';
       if (!cur.partQuality) e.partQuality = 'Select part quality';
-      if (!cur.itemCondition) e.itemCondition = 'Select the condition type';
       if (!reportErrors(e)) return;
-      // Spare parts skip Condition & Description: Details → Photos → Price → Publish.
+      // Spare parts: Step 2 is their own Condition, Warranty & Photos page (no device inspection questions).
       navigation.navigate('SellStepPhotos');
     },
   }));
@@ -143,15 +142,11 @@ function PartBottomFields() {
   const set = (values) => sellDraftStore.patch('product', values);
   return (
     <View style={{ marginBottom: 10 }}>
-      <TextField label="Description" required value={p.compatibleModels} onChangeText={(t) => set({ compatibleModels: t })} placeholder="Describe the part" maxLength={160} />
-      <View style={{ marginTop: 14 }}>
+      <View style={{ marginTop: 4 }}>
         <FieldLabel label="Part Quality" required />
         <Segmented options={PART_QUALITY} value={p.partQuality} onChange={(v) => set({ partQuality: v })} />
       </View>
-      <View style={{ marginTop: 14 }}>
-        <FieldLabel label="Condition Type" required />
-        <Segmented options={ITEM_CONDITIONS} value={p.itemCondition} onChange={(v) => set({ itemCondition: v })} />
-      </View>
+      <TextField label="Description" required value={p.compatibleModels} onChangeText={(t) => set({ compatibleModels: t })} placeholder="Describe the part" maxLength={160} style={{ marginTop: 14 }} />
     </View>
   );
 }
@@ -321,7 +316,7 @@ function PartAccessoryDetails({ navigation }) {
       title={deviceTitle}
       subtitle="Step 1 of 3 • Product info"
       step={2}
-      stepLabels={['Device', 'Details', 'Price', 'Publish']}
+      stepLabels={['Device', 'Details', 'Price']}
       onBack={() => navigation.goBack()}
       footer={<PrimaryButton title="Next" iconRight={ArrowRight} onPress={next} disabled={!ready} />}
     >

@@ -604,11 +604,12 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                 </View>
               )}
             </Field>
+            {params.renderAfterCategory ? params.renderAfterCategory() : null}
 
             {/* ── Brand — a grid of logos once a category is picked, plus Other
                 (a brand that isn't listed, typed in a popup). ─────────────── */}
             {category ? (
-              <Field label="Brand">
+              <Field label={partMode ? 'Compatible Brand' : 'Brand'}>
                 {brand && !brandListOpen ? (
                   <PickedCard
                     image={brand.id ? resolveDeviceImageSource({ url: brand.imageUrl, base64: brand.imageBase64 }) : null}
@@ -656,7 +657,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                 the picked model once chosen; Change opens the list again.
                 Tap a tile's image to zoom it. ──────────────────────────────── */}
             {brand ? (
-              <Field label="Model">
+              <Field label={partMode ? 'Compatible Model' : 'Model'}>
                 {model && !modelListOpen ? (
                   <PickedCard
                     image={modelImage}
