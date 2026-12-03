@@ -27,6 +27,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { ticketApi } from '../../api/client';
 import { assignPickupPerson } from '../../api/orders';
 import { notify } from '../../components/confirm';
+import EmployeeAssignModal from '../../components/EmployeeAssignPanel';
 import { FEATURE, asEntitlements, fetchEmployeeLimit } from '../../subscription/entitlements';
 import { handleLimitError, showLimitPopup } from '../../subscription/limitPopup';
 import { useResponsive } from '../../theme/responsive';
@@ -237,6 +238,28 @@ export default function OwnerEmployeeListScreen({ navigation, route }) {
   // no ceiling, which is the opposite of not knowing.
   const ringActive = isPickupPicker ? activeCount : seatUsage;
   const ringTotal = (isPickupPicker || !seats) ? visibleList.length : seatLimit;
+
+  // Pickup picker: the shared eligibility popup (checked-in pickup persons only).
+  if (isPickupPicker) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }} edges={['top']}>
+        <EmployeeAssignModal
+          visible
+          title="Assign Pickup Person"
+          filter={(e) => String(e?.roleLabel || '').toLowerCase() === PICKUP_ROLE.toLowerCase()}
+          emptyText={'No pickup persons yet. Add staff with the "Pickup Person" role from Employee Management.'}
+          onConfirm={async (tech) => {
+            await assignPickupPerson(bookingId, {
+              pickupPersonId: tech.id,
+              pickupPersonName: tech.name || null,
+              pickupPersonPhone: tech.phone || null,
+            });
+          }}
+          onClose={() => navigation.goBack()}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <View className="flex-1" style={{ backgroundColor: PAGE_BG }}>

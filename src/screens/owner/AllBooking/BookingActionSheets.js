@@ -51,6 +51,7 @@ import {
 } from '../../../api/orders';
 import { confirm, notify } from '../../../components/confirm';
 import SafeModal, { ModalInsets } from '../../../components/SafeModal';
+import { EmployeeAssignPanel } from '../../../components/EmployeeAssignPanel';
 import { ReceiptCard, buildReceiptMessage, receiptShopFromSession } from './ReceiptCard';
 import { getSession } from '../../../auth/session';
 import { shareReceiptToWhatsApp } from '../../../lib/whatsappShare';
@@ -1134,8 +1135,6 @@ export function TechnicianPickerSheet({
         { preset: 'done' },
       );
       onAssigned?.(tech);
-    } catch (e) {
-      notify('Assign failed', e?.message || 'Could not assign this technician.', { preset: 'error', haptic: 'error' });
     } finally {
       setAssigningId(null);
     }
@@ -1162,12 +1161,6 @@ export function TechnicianPickerSheet({
             acceptedAt={acceptedAt}
             onReassign={() => setMode('list')}
           />
-        ) : techs.length === 0 ? (
-          <View style={{ paddingVertical: 20, paddingHorizontal: 4 }}>
-            <Text className="text-[12px] text-gray-500">
-              No technicians yet. Add one from Employee Management.
-            </Text>
-          </View>
         ) : (
           <>
             {/* Reached by tapping Re-Assign, so there is somewhere to go back
@@ -1191,64 +1184,13 @@ export function TechnicianPickerSheet({
               is what made the list look empty. Same approach as the Filters sheet.
               0.6 rather than 0.42 now that no action rows sit below it — the
               sheet's own 85% maxHeight still keeps it off the status bar. */}
-          <ScrollView
-            style={{ maxHeight: winH * 0.6 }}
-            contentContainerStyle={{ paddingBottom: 4 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {techs.map((t) => {
-              const isAssigned = isAssignedRow(t);
-              const busy = assigningId === t.id;
-              const unavailable = t.isAvailable === false;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => assign(t)}
-                  disabled={assigningId != null || isAssigned}
-                  className="flex-row items-center rounded-2xl p-3 mb-2.5 active:opacity-80"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: isAssigned ? '#C7E6EA' : '#E5E7EB',
-                    backgroundColor: isAssigned ? '#E5F3F5' : '#FFFFFF',
-                    opacity: assigningId != null && !busy ? 0.5 : 1,
-                  }}
-                >
-                  <View
-                    className="w-10 h-10 rounded-full items-center justify-center mr-3"
-                    style={{ backgroundColor: '#E5F3F5' }}
-                  >
-                    <UserRound size={18} color="#6B7280" />
-                  </View>
-                  <View className="flex-1 pr-2">
-                    <Text className="text-[13px] font-extrabold text-gray-900" numberOfLines={1}>
-                      {t.name || 'Technician'}
-                    </Text>
-                    <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1}>
-                      {[t.roleLabel, t.phone || t.email, unavailable ? 'Unavailable' : null]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
-                    </Text>
-                  </View>
-                  {busy ? (
-                    <ActivityIndicator size="small" color={BRAND_GREEN_DARK} />
-                  ) : isAssigned ? (
-                    <View className="flex-row items-center">
-                      <Check size={14} color={BRAND_GREEN_DARK} />
-                      <Text className="text-[11px] font-extrabold ml-1" style={{ color: BRAND_GREEN_DARK }}>
-                        Assigned
-                      </Text>
-                    </View>
-                  ) : (
-                    // "Re-Assign" once somebody holds the booking — tapping
-                    // this row takes it off them, which "Assign" hid.
-                    <Text className="text-[11px] font-extrabold" style={{ color: BRAND_GREEN_DARK }}>
-                      {hasAssignee ? 'Re-Assign' : 'Assign'}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <EmployeeAssignPanel
+            active={visible && showList}
+            currentId={assignedId}
+            maxHeight={winH * 0.5}
+            emptyText="No technicians yet. Add one from Employee Management."
+            onConfirm={assign}
+          />
           </>
         )}
       </View>
@@ -1582,8 +1524,6 @@ export function PickupStatusSheet({ visible, booking, statusLabel, onClose, onUp
 // visibly moves to the new person and the previous one drops back to black.
 export function PickupPersonPickerSheet({ visible, booking, onClose, onAssigned }) {
   const { height: winH } = useWindowDimensions();
-  const [people, setPeople] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [assigningId, setAssigningId] = useState(null);
   // Seeded from the booking, then moved locally on each successful assign.
   const [assignedId, setAssignedId] = useState(null);
@@ -1612,27 +1552,6 @@ export function PickupPersonPickerSheet({ visible, booking, onClose, onAssigned 
       : !!assignedName && String(p?.name || '').trim().toLowerCase() === String(assignedName).trim().toLowerCase()
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      // Same endpoint as TechnicianPickerSheet, and for the same reason: only
-      // ticket-service /technicians returns the technicians-table id and the
-      // real roleLabel, which is what the pickup filter below keys off.
-      const data = await ticketApi.get('/technicians');
-      const rows = Array.isArray(data) ? data : data?.content ?? data?.data ?? [];
-      setPeople(rows.filter((e) => String(e?.roleLabel || '').toLowerCase() === PICKUP_ROLE.toLowerCase()));
-    } catch (e) {
-      setPeople([]);
-      notify('Could not load pickup persons', e?.message || 'Please try again.', { preset: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (visible) load();
-  }, [visible, load]);
-
   const assign = async (person) => {
     if (!booking?.id || !person?.id) {
       notify('Cannot assign', 'This pickup is missing an id.', { preset: 'error' });
@@ -1657,11 +1576,6 @@ export function PickupPersonPickerSheet({ visible, booking, onClose, onAssigned 
         { preset: 'done' },
       );
       onAssigned?.(person, updated);
-    } catch (e) {
-      notify('Assign failed', e?.body?.error || e?.body?.message || e?.message || 'Could not assign this pickup person.', {
-        preset: 'error',
-        haptic: 'error',
-      });
     } finally {
       setAssigningId(null);
     }
@@ -1683,83 +1597,15 @@ export function PickupPersonPickerSheet({ visible, booking, onClose, onAssigned 
               request — then come back to assign someone.
             </Text>
           </View>
-        ) : loading ? (
-          <View style={{ paddingVertical: 28 }}>
-            <ActivityIndicator size="small" color={BRAND_GREEN_DARK} />
-          </View>
-        ) : people.length === 0 ? (
-          <View style={{ paddingVertical: 20, paddingHorizontal: 4 }}>
-            <Text className="text-[12px] text-gray-500">
-              No pickup persons yet. Add staff with the "Pickup Person" role from
-              Employee Management.
-            </Text>
-          </View>
         ) : (
-          // Pixel-capped for the same reason as the technician list: a ScrollView
-          // in a shrinking parent with no resolved height collapses to nothing.
-          <ScrollView
-            style={{ maxHeight: winH * 0.6 }}
-            contentContainerStyle={{ paddingBottom: 4 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {people.map((p) => {
-              const isAssigned = isAssignedRow(p);
-              const busy = assigningId === p.id;
-              const inactive = p.isActive === false || p.isAvailable === false;
-              return (
-                <Pressable
-                  key={p.id}
-                  onPress={() => assign(p)}
-                  disabled={assigningId != null || isAssigned}
-                  className="flex-row items-center rounded-2xl p-3 mb-2.5 active:opacity-80"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: isAssigned ? '#FECACA' : '#E5E7EB',
-                    backgroundColor: isAssigned ? '#FEF2F2' : '#FFFFFF',
-                    opacity: assigningId != null && !busy ? 0.5 : 1,
-                  }}
-                >
-                  <View
-                    className="w-10 h-10 rounded-full items-center justify-center mr-3"
-                    style={{ backgroundColor: isAssigned ? '#FEE2E2' : '#FEF3C7' }}
-                  >
-                    <Truck size={18} color={isAssigned ? ASSIGNED_RED : '#B45309'} />
-                  </View>
-                  <View className="flex-1 pr-2">
-                    {/* Colour set inline rather than by a text-* class so the
-                        assigned/unassigned swap can't be lost to className
-                        merging. */}
-                    <Text
-                      className="text-[13px] font-extrabold"
-                      style={{ color: isAssigned ? ASSIGNED_RED : TEXT_DARK }}
-                      numberOfLines={1}
-                    >
-                      {p.name || 'Pickup person'}
-                    </Text>
-                    <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1}>
-                      {[p.phone || p.email, inactive ? 'Inactive' : null].filter(Boolean).join(' · ') || '—'}
-                    </Text>
-                  </View>
-                  {busy ? (
-                    <ActivityIndicator size="small" color={BRAND_GREEN_DARK} />
-                  ) : isAssigned ? (
-                    <View className="flex-row items-center">
-                      <Check size={14} color={ASSIGNED_RED} />
-                      <Text className="text-[11px] font-extrabold ml-1" style={{ color: ASSIGNED_RED }}>
-                        Assigned
-                      </Text>
-                    </View>
-                  ) : (
-                    // "Reassign" once somebody holds the pickup — tapping this
-                    // row takes it off them, which "Assign" hid.
-                    <Text className="text-[11px] font-extrabold" style={{ color: BRAND_GREEN_DARK }}>
-                      {hasAssignee ? 'Reassign' : 'Assign'}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <EmployeeAssignPanel
+            active={visible && !isUnconfirmed}
+            currentId={assignedId}
+            maxHeight={winH * 0.5}
+            filter={(e) => String(e?.roleLabel || '').toLowerCase() === PICKUP_ROLE.toLowerCase()}
+            emptyText={'No pickup persons yet. Add staff with the "Pickup Person" role from Employee Management.'}
+            onConfirm={assign}
+          />
         )}
       </View>
     </SheetShell>
